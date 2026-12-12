@@ -1,0 +1,115 @@
+# Chantiers RBTP65 : application mobile
+
+Application iOS et Android de suivi de chantier pour RBTP65 (Lourdes). C'est la version « store » de l'outil web : même fonctionnement, avec en plus un compte par utilisateur et la saisie **hors ligne**.
+
+- **Saisir** : matériaux et fournitures (prix du catalogue Costructor), feuilles d'heures (salariés et intérimaires), locations (pelle, camion…).
+- **Heures** : la zone de déplacement est calculée depuis la commune du chantier. Le panier est coché d'office si la fin est après 14 h.
+- **Coûts** : un intérimaire coûte heures × brut horaire × coefficient de l'agence, plus panier, trajet et transport.
+- **Journal** : filtres, recherche et export CSV. **Récap** : totaux par période, par personne, par engin et par matériau.
+- **Chantiers** : création, modification et suppression ; distance et zone automatiques.
+- **Réglages** (patron uniquement) : point de départ, panier, barème des zones, agences d'intérim et leur coefficient.
+
+## Architecture
+
+| Élément | Choix |
+|---|---|
+| Application | Expo SDK 58 (React Native 0.88), Expo Router, TypeScript |
+| Serveur | Supabase : base Postgres, comptes et règles d'accès (RLS) |
+| Hors ligne | Les données sont stockées sur le téléphone (expo-sqlite). Les saisies faites sans réseau partent en file d'attente et sont envoyées dès le retour du réseau. |
+| Build et publication | EAS Build et EAS Submit, sans Mac ni Android Studio |
+
+```
+src/app/            écrans (login, onglets Saisir / Journal / Récap / Chantiers / Réglages)
+src/components/     composants d'interface
+src/lib/calc.ts     règles métier : zones, heures, paniers, coûts (testées par vitest)
+src/lib/store.tsx   données locales et synchronisation avec Supabase
+src/data/           communes des départements 65, 64, 32 et 31 (coordonnées)
+supabase/migrations schéma de la base
+scripts/            import du catalogue Costructor et reprise des données de la version web
+data/               export de la version web (non versionné)
+```
+
+## 1. Mettre en place Supabase (une fois)
+
+1. Créez un projet sur supabase.com. La région Europe (Paris ou Francfort) convient pour le RGPD.
+2. Dans **SQL Editor**, collez et exécutez `supabase/migrations/0001_init.sql`.
+3. Dans **Authentication → Providers → Email**, désactivez l'inscription libre (« Allow new users to sign up »). Seul le responsable crée les comptes.
+4. Créez les comptes dans **Authentication → Users → Add user**, avec e-mail et mot de passe. Chaque compte reçoit le rôle « chef ».
+5. Passez votre propre compte en administrateur. Dans le SQL Editor :
+   ```sql
+   update profils set role = 'admin' where id = (select id from auth.users where email = 'votre@email.fr');
+   ```
+   Pour retirer l'accès à quelqu'un : `update profils set actif = false where …`.
+6. Copiez `.env.example` en `.env`, puis renseignez l'URL du projet et la clé `anon` (Project Settings → API). La clé `service_role` sert seulement aux scripts d'import : elle ne doit jamais aller dans l'application ni sur GitHub.
+
+## 2. Reprendre les données et le catalogue
+
+```bash
+npm install
+npm run import:artifact -- data      # réglages (dont l'agence Crit intérim, coef 2,02), 185 articles du catalogue, chantiers
+```
+
+**Mettre à jour les prix Costructor.** Costructor n'offre pas d'API publique. Demandez à Claude, avec le connecteur Costructor : « exporte product_list (supply et material) en JSON ». Lancez ensuite :
+
+```bash
+npm run import:catalogue -- export-supply.json export-material.json
+```
+
+Les règles sont les mêmes que dans la version web :
+- les unités j, SEM, mois et h, ou « Forfait » sur du matériel, vont en **location** ;
+- les prestations « Pose… », « Tranchée… » et « Décapage… » sont exclues ;
+- les articles absents des exports sont retirés (option `--garder` pour les conserver).
+
+## 3. Essayer l'application
+
+```bash
+npm start            # puis scanner le QR code avec Expo Go (Android / iPhone)
+npm run typecheck    # contrôle TypeScript
+npm test             # tests des règles de calcul
+```
+
+Toutes les bibliothèques utilisées sont incluses dans Expo Go : aucun build n'est nécessaire pour tester.
+
+## 4. Publier sur les stores
+
+### Comptes à ouvrir
+
+- **Apple Developer Program** : 99 €/an. Inscrivez-vous au nom de la société, ce qui demande un numéro **D-U-N-S**, gratuit mais avec plusieurs jours de délai.
+- **Google Play Console** : 25 € une fois. Un compte d'organisation demande aussi un D-U-N-S.
+- **Expo** (expo.dev) : gratuit. L'offre gratuite d'EAS suffit pour quelques builds par mois.
+
+### Builds et envoi
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest init                                   # relie le projet à votre compte Expo
+npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_URL --value https://….supabase.co --environment production
+npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value … --environment production
+npx eas-cli@latest build --profile preview --platform android   # APK à installer directement sur les téléphones
+npx eas-cli@latest build --profile production --platform all
+npx eas-cli@latest submit --platform ios
+npx eas-cli@latest submit --platform android
+```
+
+Les identifiants sont `fr.rbtp65.chantiers`. EAS gère les certificats et les clés de signature.
+
+### Application réservée à l'entreprise
+
+L'application ne sert qu'à vos équipes. Apple refuse en général ce type d'application sur l'App Store public (règle 3.2). Trois voies sont possibles :
+
+- **iPhone** : publier en **app non répertoriée** (« unlisted »), sur demande à Apple ; seuls ceux qui ont le lien la trouvent. On peut aussi passer par **TestFlight** (jusqu'à 100 testeurs internes, builds valables 90 jours).
+- **Android** : utiliser la piste **tests internes** (jusqu'à 100 testeurs) ou une publication privée par Managed Google Play. Encore plus simple : l'**APK** du profil `preview`, envoyé directement aux téléphones.
+- Dans tous les cas, prévoyez un **compte de démonstration** pour la vérification Apple et Google (un compte « chef » avec un chantier test).
+
+### Fiches store : ce qu'il faut fournir
+
+- **Politique de confidentialité**, à une adresse web : les données sont les noms des salariés, leurs heures et leurs coûts, hébergés chez Supabase. Il n'y a ni pistage ni publicité.
+- **Questionnaires** : « App Privacy » chez Apple, « Sécurité des données » chez Google. Les données sont liées à un compte professionnel et ne servent pas au suivi publicitaire.
+- **Visuels** : icône 1024×1024 et captures d'écran. Les icônes actuelles dans `assets/` sont celles du modèle Expo : remplacez-les par le logo RBTP65.
+- **Suppression de compte** : elle n'est pas obligatoire, car on ne peut pas créer de compte depuis l'application.
+
+## Points à vérifier
+
+- **Barème 2026 des indemnités TP Occitanie** (ouvriers, accord du 8 décembre 2025) : panier 14,10 €, et pour les zones 1 à 5 un trajet de 2,20 à 9,45 € et un transport de 3,63 à 18,09 €. Les montants viennent de sources secondaires concordantes, pas du texte officiel : comparez-les avec votre fédération (FRTP Occitanie). Le bouton « Remplir avec le barème » des Réglages se met à jour dans `src/lib/calc.ts`, à revoir chaque année.
+- **Zones** : distance à vol d'oiseau entre le point de départ et le centre de la commune du chantier. Pour un cas particulier, la distance peut être forcée sur la fiche chantier.
+- **Intérim** : le coefficient s'applique au salaire brut uniquement. Les indemnités sont ajoutées sans coefficient.

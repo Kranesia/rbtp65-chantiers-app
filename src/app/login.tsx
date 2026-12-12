@@ -1,0 +1,48 @@
+import { useState } from 'react';
+import { Text, View } from 'react-native';
+import { Redirect } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { supabase, configured } from '../lib/supabase';
+import { useData } from '../lib/store';
+import { Bouton, C, Carte, Champ, Ecran, Note } from '../components/ui';
+
+export default function Connexion() {
+  const { session, pret } = useData();
+  const [email, setEmail] = useState('');
+  const [mdp, setMdp] = useState('');
+  const [msg, setMsg] = useState<string>();
+  const [attente, setAttente] = useState(false);
+  if (pret && session) return <Redirect href="/" />;
+
+  const connecter = async () => {
+    setAttente(true); setMsg(undefined);
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: mdp });
+    setAttente(false);
+    if (error) setMsg(error.message === 'Invalid login credentials' ? 'E-mail ou mot de passe incorrect.' : 'Connexion impossible : vérifiez le réseau.');
+  };
+  const oubli = async () => {
+    if (!email.trim()) { setMsg('Indiquez votre e-mail, puis touchez « Mot de passe oublié ».'); return; }
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
+    setMsg(error ? 'Envoi impossible pour le moment.' : 'Un e-mail de réinitialisation vous a été envoyé.');
+  };
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.ink }}>
+      <View style={{ padding: 20, paddingTop: 40 }}>
+        <Text style={{ color: '#fff', fontSize: 34, fontWeight: '700' }}>Suivi de chantiers</Text>
+        <Text style={{ color: '#cfc8bf', fontSize: 16, marginTop: 6 }}>RBTP65 · matériaux, heures, locations</Text>
+      </View>
+      <Ecran>
+        <Carte>
+          {!configured && <Note>Application non configurée : renseignez EXPO_PUBLIC_SUPABASE_URL et EXPO_PUBLIC_SUPABASE_ANON_KEY.</Note>}
+          <Champ label="E-mail" value={email} onChangeText={setEmail} clavier="email-address" />
+          <Champ label="Mot de passe" value={mdp} onChangeText={setMdp} />
+          {msg ? <Text style={{ color: C.acc, fontSize: 15 }}>{msg}</Text> : null}
+          <Bouton type="principal" titre={attente ? 'Connexion…' : 'Se connecter'} onPress={connecter} disabled={attente || !email || !mdp} />
+          <Bouton titre="Mot de passe oublié" onPress={oubli} />
+          <Note>Les comptes sont créés par le responsable de l'entreprise.</Note>
+        </Carte>
+      </Ecran>
+    </SafeAreaView>
+  );
+}

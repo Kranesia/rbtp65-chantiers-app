@@ -1,0 +1,239 @@
+// Données de l'application, utilisables sans réseau.
+// Tout est gardé sur le téléphone ; les modifications partent dans une file d'attente
+// envoyée à Supabase dès que le réseau revient, puis on récupère les changements des autres.
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import NetInfo from '@react-native-community/netinfo';
+import Storage from 'expo-sqlite/kv-store';
+import { randomUUID } from 'expo-crypto';
+import type { Session } from '@supabase/supabase-js';
+import { supabase } from './supabase';
+import { REGLAGES_DEFAUT, type Article, type Chantier, type Reglages, type Saisie } from './calc';
+
+type Table = 'chantiers' | 'saisies' | 'reglages';
+type Op = { table: Table; id: string; row: Record<string, unknown> };
+type Profil = { nom: string; role: 'admin' | 'chef'; actif: boolean };
+
+type Etat = {
+  chantiers: Record<string, Chantier>;
+  saisies: Record<string, Saisie>;
+  catalogue: Record<string, Article>;
+  reglages: Reglages;
+  curseurs: Partial<Record<'chantiers' | 'saisies' | 'catalogue' | 'reglages', string>>;
+  file: Op[];
+  derniereSynchro?: string;
+  profil?: Profil;
+};
+
+const CLE = 'etat-v1';
+const VIDE: Etat = { chantiers: {}, saisies: {}, catalogue: {}, reglages: REGLAGES_DEFAUT, curseurs: {}, file: [] };
+
+export const nouvelId = () => randomUUID();
+
+const versLigneSaisie = (s: Saisie) => {
+  const { id, chantier_id, type, date, supprime, updated_at: _u, ...data } = s;
+  return { id, chantier_id, type, date, data, supprime: Boolean(supprime) };
+};
+const depuisLigneSaisie = (r: any): Saisie => ({ ...(r.data ?? {}), id: r.id, chantier_id: r.chantier_id, type: r.type, date: r.date, updated_at: r.updated_at, supprime: r.supprime });
+const versLigneChantier = (c: Chantier) => {
+  const { updated_at: _u, ...row } = c;
+  return { ...row, supprime: Boolean(c.supprime) };
+};
+
+type Ctx = {
+  pret: boolean;
+  session: Session | null;
+  profil?: Profil;
+  enLigne: boolean;
+  synchro: boolean;
+  enAttente: number;
+  derniereSynchro?: string;
+  erreur?: string;
+  chantiers: Chantier[];
+  saisies: Saisie[];
+  catalogue: Article[];
+  reglages: Reglages;
+  enregistrerSaisie: (s: Saisie) => void;
+  supprimerSaisie: (id: string) => void;
+  enregistrerChantier: (c: Chantier) => void;
+  supprimerChantier: (id: string) => void;
+  enregistrerReglages: (r: Reglages) => void;
+  synchroniser: () => Promise<void>;
+  deconnexion: () => Promise<void>;
+};
+
+const DataContext = createContext<Ctx | null>(null);
+
+export function DataProvider({ children }: { children: React.ReactNode }) {
+  const [etat, setEtat] = useState<Etat>(VIDE);
+  const ref = useRef<Etat>(VIDE);
+  const [pret, setPret] = useState(false);
+  const [session, setSession] = useState<Session | null>(null);
+  const [enLigne, setEnLigne] = useState(true);
+  const [synchro, setSynchro] = useState(false);
+  const [erreur, setErreur] = useState<string>();
+  const enCours = useRef(false);
+
+  const maj = useCallback((f: (e: Etat) => Etat) => {
+    const suivant = f(ref.current);
+    ref.current = suivant;
+    setEtat(suivant);
+    Storage.setItem(CLE, JSON.stringify(suivant)).catch(() => {});
+  }, []);
+
+  // Chargement local + session
+  useEffect(() => {
+    (async () => {
+      try {
+        const brut = await Storage.getItem(CLE);
+        if (brut) { const e = { ...VIDE, ...JSON.parse(brut) } as Etat; ref.current = e; setEtat(e); }
+      } catch { /* état vide */ }
+      const { data } = await supabase.auth.getSession();
+      setSession(data.session);
+      setPret(true);
+    })();
+    const { data: sub } = supabase.auth.onAuthStateChange((_evt, s) => setSession(s));
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  const envoyer = useCallback(async () => {
+    while (ref.current.file.length) {
+      const op = ref.current.file[0];
+      const { error } = await supabase.from(op.table).upsert(op.row);
+      if (error) throw error;
+      maj(e => ({ ...e, file: e.file.filter(o => o !== op) }));
+    }
+  }, [maj]);
+
+  const recevoir = useCallback(async () => {
+    const attente = new Set(ref.current.file.map(o => `${o.table}:${o.id}`));
+    const tirer = async (table: 'chantiers' | 'saisies' | 'catalogue') => {
+      for (;;) {
+        let q = supabase.from(table).select('*').order('updated_at', { ascending: true }).limit(1000);
+        const c = ref.current.curseurs[table];
+        if (c) q = q.gt('updated_at', c);
+        const { data, error } = await q;
+        if (error) throw error;
+        if (!data?.length) return;
+        maj(e => {
+          const coll: Record<string, any> = { ...(e as any)[table] };
+          for (const r of data) {
+            if (attente.has(`${table}:${r.id}`)) continue;
+            if (r.supprime) { delete coll[r.id]; continue; }
+            coll[r.id] = table === 'saisies' ? depuisLigneSaisie(r) : r;
+          }
+          return { ...e, [table]: coll, curseurs: { ...e.curseurs, [table]: data[data.length - 1].updated_at } };
+        });
+        if (data.length < 1000) return;
+      }
+    };
+    await tirer('chantiers');
+    await tirer('saisies');
+    await tirer('catalogue');
+    const { data: reg, error } = await supabase.from('reglages').select('*').eq('id', 1).maybeSingle();
+    if (error) throw error;
+    if (reg && !attente.has('reglages:1')) maj(e => ({ ...e, reglages: { ...REGLAGES_DEFAUT, ...reg.data } }));
+  }, [maj]);
+
+  const synchroniser = useCallback(async () => {
+    if (enCours.current) return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) return;
+    enCours.current = true; setSynchro(true);
+    try {
+      const { data: p } = await supabase.from('profils').select('nom, role, actif').eq('id', data.session.user.id).maybeSingle();
+      if (p) maj(e => ({ ...e, profil: p as Profil }));
+      await envoyer();
+      await recevoir();
+      maj(e => ({ ...e, derniereSynchro: new Date().toISOString() }));
+      setErreur(undefined);
+    } catch (err: any) {
+      setErreur(err?.message ? String(err.message) : 'Synchronisation impossible');
+    } finally {
+      enCours.current = false; setSynchro(false);
+    }
+  }, [envoyer, recevoir, maj]);
+
+  // Synchro au démarrage, au retour du réseau, au retour dans l'appli, et toutes les 2 minutes.
+  useEffect(() => {
+    if (!session) return;
+    synchroniser();
+    const net = NetInfo.addEventListener(s => {
+      const ok = Boolean(s.isConnected && s.isInternetReachable !== false);
+      setEnLigne(ok);
+      if (ok) synchroniser();
+    });
+    const app = AppState.addEventListener('change', s => { if (s === 'active') synchroniser(); });
+    const t = setInterval(synchroniser, 120000);
+    return () => { net(); app.remove(); clearInterval(t); };
+  }, [session, synchroniser]);
+
+  const enFile = useCallback((op: Op) => {
+    maj(e => ({ ...e, file: [...e.file.filter(o => !(o.table === op.table && o.id === op.id)), op] }));
+    synchroniser();
+  }, [maj, synchroniser]);
+
+  const enregistrerSaisie = useCallback((s: Saisie) => {
+    maj(e => ({ ...e, saisies: { ...e.saisies, [s.id]: s } }));
+    enFile({ table: 'saisies', id: s.id, row: versLigneSaisie(s) });
+  }, [maj, enFile]);
+
+  const supprimerSaisie = useCallback((id: string) => {
+    const s = ref.current.saisies[id]; if (!s) return;
+    maj(e => { const c = { ...e.saisies }; delete c[id]; return { ...e, saisies: c }; });
+    enFile({ table: 'saisies', id, row: versLigneSaisie({ ...s, supprime: true }) });
+  }, [maj, enFile]);
+
+  const enregistrerChantier = useCallback((c: Chantier) => {
+    maj(e => ({ ...e, chantiers: { ...e.chantiers, [c.id]: c } }));
+    enFile({ table: 'chantiers', id: c.id, row: versLigneChantier(c) });
+  }, [maj, enFile]);
+
+  const supprimerChantier = useCallback((id: string) => {
+    const c = ref.current.chantiers[id]; if (!c) return;
+    const liees = Object.values(ref.current.saisies).filter(s => s.chantier_id === id);
+    for (const s of liees) supprimerSaisie(s.id);
+    maj(e => { const cc = { ...e.chantiers }; delete cc[id]; return { ...e, chantiers: cc }; });
+    enFile({ table: 'chantiers', id, row: versLigneChantier({ ...c, supprime: true }) });
+  }, [maj, enFile, supprimerSaisie]);
+
+  const enregistrerReglages = useCallback((r: Reglages) => {
+    maj(e => ({ ...e, reglages: r }));
+    enFile({ table: 'reglages', id: '1', row: { id: 1, data: r } });
+  }, [maj, enFile]);
+
+  const deconnexion = useCallback(async () => {
+    await supabase.auth.signOut();
+    maj(() => VIDE);
+  }, [maj]);
+
+  const valeur = useMemo<Ctx>(() => ({
+    pret, session, profil: etat.profil, enLigne, synchro, erreur,
+    enAttente: etat.file.length, derniereSynchro: etat.derniereSynchro,
+    chantiers: Object.values(etat.chantiers).sort((a, b) =>
+      (a.statut === 'terminé' ? 1 : 0) - (b.statut === 'terminé' ? 1 : 0) || a.nom.localeCompare(b.nom)),
+    saisies: Object.values(etat.saisies),
+    catalogue: Object.values(etat.catalogue),
+    reglages: etat.reglages,
+    enregistrerSaisie, supprimerSaisie, enregistrerChantier, supprimerChantier, enregistrerReglages,
+    synchroniser, deconnexion,
+  }), [etat, pret, session, enLigne, synchro, erreur, enregistrerSaisie, supprimerSaisie, enregistrerChantier, supprimerChantier, enregistrerReglages, synchroniser, deconnexion]);
+
+  return <DataContext.Provider value={valeur}>{children}</DataContext.Provider>;
+}
+
+export function useData() {
+  const c = useContext(DataContext);
+  if (!c) throw new Error('useData hors de DataProvider');
+  return c;
+}
+
+// Chantier sélectionné, partagé entre les onglets et mémorisé sur le téléphone.
+type SelCtx = { cur: string; setCur: (id: string) => void };
+const SelContext = createContext<SelCtx>({ cur: '', setCur: () => {} });
+export function SelectionProvider({ children }: { children: React.ReactNode }) {
+  const [cur, setCurState] = useState(() => { try { return Storage.getItemSync('chantier-courant') ?? ''; } catch { return ''; } });
+  const setCur = useCallback((id: string) => { setCurState(id); Storage.setItem('chantier-courant', id).catch(() => {}); }, []);
+  return <SelContext.Provider value={{ cur, setCur }}>{children}</SelContext.Provider>;
+}
+export const useSelection = () => useContext(SelContext);
