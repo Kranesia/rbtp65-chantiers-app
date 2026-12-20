@@ -185,3 +185,9 @@ Mettre à jour la date et le contenu si l'application traite de nouvelles donné
 - **Budget prévu / réel** (Récap, chantier sélectionné) : le responsable choisit le devis Costructor accepté du chantier ; la nuit, le détail du devis est lu (`quote_get`) et transformé en postes (fournitures, engins, main-d'œuvre, sous-traitance, prix d'achat). L'application compare avec les saisies : quantités, coûts, heures, dépenses hors devis, marge projetée.
 - **Rappel 16 h 30** (Réglages, chacun sur son téléphone) : sur le site installé, notification Web Push envoyée par la fonction Supabase `rappel` (pg_cron, lundi–vendredi) seulement si les heures du jour ou le rapport ne sont pas saisis ; iPhone : iOS 16.4+ et application ajoutée à l'écran d'accueil. Dans l'application native : notification locale programmée.
   Clés VAPID : publique dans `src/lib/rappel.web.ts`, privée et secret d'appel dans les secrets des fonctions Supabase.
+
+## Relevé d'heures hebdomadaire des intérimaires
+
+Récap → « Relevé d'heures intérimaires (par semaine) » : semaine dernière par défaut (ou cette semaine, ou n'importe quelle semaine).
+Un PDF par agence : chaque intérimaire jour par jour (chantier, début, fin, pause, heures, panier, zone), total de la semaine, heures au-delà de 35 h,
+paniers, jours par zone, cadre de visa. Envoi par le menu de partage (Mail…). L'e-mail de chaque agence se renseigne dans Réglages → Agences d'intérim.

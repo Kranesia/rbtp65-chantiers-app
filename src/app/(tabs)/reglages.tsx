@@ -68,14 +68,14 @@ export default function ReglagesEcran() {
   const [panier, setPanier] = useState('');
   const [heure, setHeure] = useState('');
   const [zones, setZones] = useState<Record<string, { trajet: string; transport: string }>>({});
-  const [agences, setAgences] = useState<{ nom: string; coef: string }[]>([]);
+  const [agences, setAgences] = useState<{ nom: string; coef: string; email: string }[]>([]);
   const [msg, setMsg] = useState<string>();
 
   useEffect(() => {
     setDep(`${reglages.depart.nom} (${reglages.depart.dep})`);
     setPanier(txt(reglages.panier)); setHeure(reglages.panierHeure);
     setZones(Object.fromEntries(ZONES.map(([z]) => [z, { trajet: txt(reglages.zones[z]?.trajet), transport: txt(reglages.zones[z]?.transport) }])));
-    setAgences(reglages.agences.map(a => ({ nom: a.nom, coef: txt(a.coef) })));
+    setAgences(reglages.agences.map(a => ({ nom: a.nom, coef: txt(a.coef), email: a.email ?? '' })));
   }, [reglages]);
 
   const bareme = () => {
@@ -90,7 +90,7 @@ export default function ReglagesEcran() {
       depart: { nom: c[0], dep: c[1], lat: c[2], lon: c[3] },
       panier: num(panier), panierHeure: /^\d{1,2}:\d{2}$/.test(heure) ? heure : '14:00',
       zones: Object.fromEntries(Object.entries(zones).map(([z, m]) => [z, { trajet: num(m.trajet), transport: num(m.transport) }])),
-      agences: agences.filter(a => a.nom.trim()).map(a => ({ nom: a.nom.trim(), coef: num(a.coef) })),
+      agences: agences.filter(a => a.nom.trim()).map(a => ({ nom: a.nom.trim(), coef: num(a.coef), ...(a.email.trim() ? { email: a.email.trim() } : {}) })),
     };
     enregistrerReglages(r);
     setMsg('Réglages enregistrés.');
@@ -137,13 +137,18 @@ export default function ReglagesEcran() {
         <Titre>Agences d'intérim</Titre>
         <Note>Coût intérimaire = salaire brut horaire × coefficient × heures. Indemnités et paniers ajoutés sans coefficient.</Note>
         {agences.map((a, i) => (
-          <Ligne key={i} style={{ alignItems: 'flex-end' }}>
-            <Champ label="Agence" value={a.nom} onChangeText={v => setAgences(p => p.map((x, j) => (j === i ? { ...x, nom: v } : x)))} />
-            <Champ label="Coefficient" value={a.coef} onChangeText={v => setAgences(p => p.map((x, j) => (j === i ? { ...x, coef: v } : x)))} clavier="decimal-pad" style={{ minWidth: 100 }} />
-            <Bouton petit type="danger" titre="Retirer" onPress={() => setAgences(p => p.filter((_, j) => j !== i))} />
-          </Ligne>
+          <View key={i} style={{ gap: 8, borderBottomWidth: 1, borderBottomColor: C.line, paddingBottom: 10 }}>
+            <Ligne style={{ alignItems: 'flex-end' }}>
+              <Champ label="Agence" value={a.nom} onChangeText={v => setAgences(p => p.map((x, j) => (j === i ? { ...x, nom: v } : x)))} />
+              <Champ label="Coefficient" value={a.coef} onChangeText={v => setAgences(p => p.map((x, j) => (j === i ? { ...x, coef: v } : x)))} clavier="decimal-pad" style={{ minWidth: 100 }} />
+            </Ligne>
+            <Ligne style={{ alignItems: 'flex-end' }}>
+              <Champ label="E-mail pour les relevés d'heures" value={a.email} onChangeText={v => setAgences(p => p.map((x, j) => (j === i ? { ...x, email: v } : x)))} clavier="email-address" sansMajuscule />
+              <Bouton petit type="danger" titre="Retirer" onPress={() => setAgences(p => p.filter((_, j) => j !== i))} />
+            </Ligne>
+          </View>
         ))}
-        <Bouton titre="Ajouter une agence" onPress={() => setAgences(p => [...p, { nom: '', coef: '' }])} />
+        <Bouton titre="Ajouter une agence" onPress={() => setAgences(p => [...p, { nom: '', coef: '', email: '' }])} />
       </Carte>
       <Bouton type="principal" titre="Enregistrer les réglages" onPress={enregistrer} />
       {msg ? <Text style={{ fontSize: 15 }}>{msg}</Text> : null}

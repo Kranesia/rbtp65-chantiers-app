@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useData, useSelection } from '../../lib/store';
 import { cout, fmtEuro, fmtNum, num, ymd, type Saisie } from '../../lib/calc';
-import { C, Carte, Ecran, Ligne, Note, Segments, Titre } from '../../components/ui';
+import { Bouton, C, Carte, Ecran, Ligne, Note, Segments, Titre } from '../../components/ui';
+import { router } from 'expo-router';
 import { EnTete } from '../../components/commun';
 import { BudgetChantier } from '../../components/budget';
 
@@ -61,6 +62,7 @@ export default function Recap() {
   return (
     <Ecran>
       <EnTete />
+      <Bouton titre="Relevé d'heures intérimaires (par semaine)" onPress={() => router.push('/releve')} />
       {cur ? <BudgetChantier chantierId={cur} /> : null}
       <Segments value={p} onChange={setP} options={[{ value: 'all', label: 'Tout' }, { value: 'week', label: 'Semaine' }, { value: 'month', label: 'Mois' }, { value: 'last', label: 'M-1' }]} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 1, backgroundColor: C.line, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: C.line }}>
