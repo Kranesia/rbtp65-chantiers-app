@@ -163,3 +163,9 @@ La même tâche de nuit :
 - Seules les saisies créées à partir du 21/12/2026 sont envoyées (`DEBUT` dans `scripts/costructor.mjs`).
 
 Commandes : `node scripts/costructor.mjs plan` (ce qui reste à envoyer), `node scripts/costructor.mjs bilan`. Tests : `npm test`.
+
+## Politique de confidentialité
+
+Page publique : https://kranesia.github.io/rbtp65-chantiers-app/confidentialite.html (fichier `public/confidentialite.html`),
+accessible depuis l'écran de connexion et Réglages. À indiquer dans App Store Connect et Google Play Console.
+Mettre à jour la date et le contenu si l'application traite de nouvelles données ou change de prestataire.

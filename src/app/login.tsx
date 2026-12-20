@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Image, Text, View } from 'react-native';
+import { ouvrirConfidentialite } from '../lib/liens';
 import { Redirect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase, configured } from '../lib/supabase';
@@ -45,6 +46,7 @@ export default function Connexion() {
           <Bouton type="principal" titre={attente ? 'Connexion…' : 'Se connecter'} onPress={connecter} disabled={attente || !email || !mdp} />
           <Bouton titre="Mot de passe oublié" onPress={oubli} />
           <Note>Les comptes sont créés par le responsable de l'entreprise.</Note>
+          <Text accessibilityRole="link" onPress={ouvrirConfidentialite} style={{ color: C.mute, fontSize: 14, textDecorationLine: 'underline' }}>Politique de confidentialité</Text>
         </Carte>
       </Ecran>
     </SafeAreaView>

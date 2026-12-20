@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { supabase } from '../../lib/supabase';
+import { ouvrirConfidentialite } from '../../lib/liens';
 import { useData } from '../../lib/store';
 import { BAREME_TP_OCCITANIE_2026, num, ZONES, type Reglages } from '../../lib/calc';
 import { trouverCommune } from '../../lib/communes';
@@ -75,6 +76,7 @@ export default function ReglagesEcran() {
         <Titre>Mon compte</Titre>
         <Note>Connecté : {profil?.nom ?? '…'} (chef de chantier). Les réglages de l'entreprise sont gérés par le responsable.</Note>
         <Bouton titre="Se déconnecter" onPress={deconnexion} />
+        <Bouton petit titre="Politique de confidentialité" onPress={ouvrirConfidentialite} />
       </Carte>
       <MonMotDePasse />
     </Ecran>
@@ -123,6 +125,7 @@ export default function ReglagesEcran() {
         <Note>{catalogue.length} articles au catalogue Costructor. Mise à jour : voir le guide (script d'import).</Note>
         <Note>Connecté : {profil?.nom} (responsable){derniereSynchro ? ` · dernière synchro ${new Date(derniereSynchro).toLocaleString('fr-FR')}` : ''}</Note>
         <Bouton titre="Se déconnecter" onPress={deconnexion} />
+        <Bouton petit titre="Politique de confidentialité" onPress={ouvrirConfidentialite} />
       </Carte>
       <MonMotDePasse />
     </Ecran>

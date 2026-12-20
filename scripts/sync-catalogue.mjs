@@ -41,7 +41,7 @@ for (let i = 0; i < args.length; i++) {
         const c = join(d, f);
         const st = statSync(c);
         if (st.isDirectory()) parcourir(c, n + 1);
-        else if (/tool-results/.test(d) && /product_list/i.test(f) && Date.now() - st.mtimeMs < 12 * 3600e3) fichiers.push(c);
+        else if (/tool-results/.test(d) && Date.now() - st.mtimeMs < 12 * 3600e3) fichiers.push(c); // le contenu est vérifié plus bas
       }
     };
     parcourir(join(homedir(), '.claude', 'projects'), 0);
@@ -52,10 +52,11 @@ for (let i = 0; i < args.length; i++) {
 const produits = new Map();
 for (const f of fichiers) {
   let j;
-  try { j = JSON.parse(readFileSync(f, 'utf8')); } catch { console.warn(`Ignoré (pas du JSON) : ${f}`); continue; }
+  try { j = JSON.parse(readFileSync(f, 'utf8')); } catch { continue; }
   const page = j.payload ?? j;
   const data = Array.isArray(page) ? page : page.data;
-  if (!Array.isArray(data)) { console.warn(`Ignoré (format inconnu) : ${f}`); continue; }
+  if (!Array.isArray(data)) continue;
+  if (data.length && !String(data[0]?.id ?? '').startsWith('prod_')) continue; // autre résultat (contacts, etc.)
   if (typeof page.items === 'number' && page.items !== data.length) throw new Error(`Page incomplète dans ${f}`);
   for (const p of data) produits.set(p.id, {
     id: p.id, nom: texte(p.name), ref: texte(p.reference), unite: p.unit?.symbol ?? '', prix: Number(p.buyPrice) || 0,
