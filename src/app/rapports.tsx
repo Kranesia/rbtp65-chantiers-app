@@ -1,5 +1,6 @@
 // Liste des rapports de chantier (chantier sélectionné, ou tous).
 import { Pressable, Text } from 'react-native';
+import { STYLE_ENTETE } from '../components/entete';
 import { Stack, router } from 'expo-router';
 import { useData, useSelection } from '../lib/store';
 import { dateFr } from '../lib/commande';
@@ -15,7 +16,7 @@ export default function Rapports() {
     <>
       <Stack.Screen options={{
         headerShown: true, title: 'Rapports de chantier', headerBackTitle: 'Retour',
-        headerStyle: { backgroundColor: C.ink }, headerTintColor: '#fff', headerTitleStyle: { fontWeight: '700' },
+        ...STYLE_ENTETE,
       }} />
       <Ecran>
         <EnTete />

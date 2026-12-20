@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, View } from 'react-native';
 import { useData } from '../../lib/store';
 import { C } from '../../components/ui';
+import { STYLE_ENTETE } from '../../components/entete';
 
 type NomIcone = React.ComponentProps<typeof Ionicons>['name'];
 const icone = (n: NomIcone) => ({ color, size }: { color: unknown; size: number }) => <Ionicons name={n} color={typeof color === "string" ? color : undefined} size={size} />;
@@ -14,7 +15,7 @@ export default function Onglets() {
   if (!session) return <Redirect href="/login" />;
   return (
     <Tabs screenOptions={{
-      headerStyle: { backgroundColor: C.ink }, headerTintColor: '#fff', headerTitleStyle: { fontWeight: '700' },
+      ...STYLE_ENTETE,
       tabBarStyle: { backgroundColor: C.ink, borderTopColor: '#444' },
       tabBarActiveTintColor: C.acc, tabBarInactiveTintColor: '#a7a097',
     }}>

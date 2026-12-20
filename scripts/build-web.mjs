@@ -10,10 +10,10 @@ let html = readFileSync('dist/index.html', 'utf8');
 html = html.replace(/<html[^>]*>/, '<html lang="fr">');
 html = html.replace(/<meta name="viewport"[^>]*>/, '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">');
 const tete = `
-    <meta name="theme-color" content="#333333">
+    <meta name="theme-color" content="#ffffff">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Chantiers">
     <link rel="apple-touch-icon" href="${base}/apple-touch-icon.png">
     <link rel="manifest" href="${base}/manifest.webmanifest">

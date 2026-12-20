@@ -1,6 +1,7 @@
 // Écran d'un bon de commande : création, modification, PDF et partage, réception.
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
+import { STYLE_ENTETE } from '../components/entete';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { nouvelId, useData, useSelection } from '../lib/store';
 import { fmtEuro, today, type Saisie } from '../lib/calc';
@@ -125,7 +126,7 @@ export default function EcranCommande() {
     <>
       <Stack.Screen options={{
         headerShown: true, title: cmd.numero || 'Nouveau bon', headerBackTitle: 'Commandes',
-        headerStyle: { backgroundColor: C.ink }, headerTintColor: '#fff', headerTitleStyle: { fontWeight: '700' },
+        ...STYLE_ENTETE,
       }} />
       <Ecran>
         <Carte>

@@ -1,6 +1,7 @@
 // Relevé d'heures hebdomadaire des intérimaires, un PDF par agence.
 import { useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
+import { STYLE_ENTETE } from '../components/entete';
 import { Stack } from 'expo-router';
 import { useData } from '../lib/store';
 import { fmtNum, today } from '../lib/calc';
@@ -38,7 +39,7 @@ export default function Releve() {
     <>
       <Stack.Screen options={{
         headerShown: true, title: 'Relevé intérimaires', headerBackTitle: 'Retour',
-        headerStyle: { backgroundColor: C.ink }, headerTintColor: '#fff', headerTitleStyle: { fontWeight: '700' },
+        ...STYLE_ENTETE,
       }} />
       <Ecran>
         <Carte>

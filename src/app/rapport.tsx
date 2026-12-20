@@ -1,6 +1,7 @@
 // Rapport de chantier journalier : météo, intempéries, travaux, problèmes, photos ; PDF à partager.
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { STYLE_ENTETE } from '../components/entete';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { nouvelId, useData, useSelection } from '../lib/store';
 import { fmtNum, today } from '../lib/calc';
@@ -67,7 +68,7 @@ export default function EcranRapport() {
     <>
       <Stack.Screen options={{
         headerShown: true, title: `Rapport du ${dateFr(r.date)}`, headerBackTitle: 'Retour',
-        headerStyle: { backgroundColor: C.ink }, headerTintColor: '#fff', headerTitleStyle: { fontWeight: '700' },
+        ...STYLE_ENTETE,
       }} />
       <Ecran>
         <Carte>

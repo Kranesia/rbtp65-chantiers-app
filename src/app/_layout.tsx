@@ -8,7 +8,7 @@ export default function Racine() {
     <SafeAreaProvider>
       <DataProvider>
         <SelectionProvider>
-          <StatusBar style="light" />
+          <StatusBar style="dark" />
           <Stack screenOptions={{ headerShown: false }} />
         </SelectionProvider>
       </DataProvider>

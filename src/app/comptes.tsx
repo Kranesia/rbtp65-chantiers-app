@@ -1,6 +1,7 @@
 // Gestion des accès : réservé au responsable (rôle admin). Nécessite une connexion internet.
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Share, Text, View } from 'react-native';
+import { STYLE_ENTETE } from '../components/entete';
 import { Stack } from 'expo-router';
 import { useData } from '../lib/store';
 import { appelComptes, messageAcces, motDePasseProvisoire, type Compte } from '../lib/comptes';
@@ -40,7 +41,7 @@ export default function Comptes() {
     <>
       <Stack.Screen options={{
         headerShown: true, title: 'Comptes et accès', headerBackTitle: 'Réglages',
-        headerStyle: { backgroundColor: C.ink }, headerTintColor: '#fff', headerTitleStyle: { fontWeight: '700' },
+        ...STYLE_ENTETE,
       }} />
       {profil?.role !== 'admin' ? (
         <Ecran><Carte><Note>Page réservée au responsable.</Note></Carte></Ecran>
