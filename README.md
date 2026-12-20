@@ -134,3 +134,13 @@ L'application ne sert qu'à vos équipes. Apple refuse en général ce type d'ap
 - **Barème 2026 des indemnités TP Occitanie** (ouvriers, accord du 8 décembre 2025) : panier 14,10 €, et pour les zones 1 à 5 un trajet de 2,20 à 9,45 € et un transport de 3,63 à 18,09 €. Les montants viennent de sources secondaires concordantes, pas du texte officiel : comparez-les avec votre fédération (FRTP Occitanie). Le bouton « Remplir avec le barème » des Réglages se met à jour dans `src/lib/calc.ts`, à revoir chaque année.
 - **Zones** : distance à vol d'oiseau entre le point de départ et le centre de la commune du chantier. Pour un cas particulier, la distance peut être forcée sur la fiche chantier.
 - **Intérim** : le coefficient s'applique au salaire brut uniquement. Les indemnités sont ajoutées sans coefficient.
+
+## Gestion des comptes depuis l'application
+
+Réglages → **Gérer les comptes** (responsable uniquement) : créer un compte avec mot de passe provisoire et envoyer les accès par SMS ou e-mail, changer le nom ou le rôle, donner un nouveau mot de passe, désactiver ou réactiver un accès. Chacun peut changer son propre mot de passe dans Réglages.
+
+Côté serveur : fonction Supabase `supabase/functions/comptes` (seule à utiliser la clé secrète) et migration `0003_comptes.sql`. Redéployer après modification :
+
+```bash
+npx supabase@latest functions deploy comptes --remote=pfxaslhjaxwyyzvsurmi --use-api --no-verify-jwt
+```

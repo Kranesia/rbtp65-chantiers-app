@@ -1,9 +1,37 @@
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { supabase } from '../../lib/supabase';
 import { useData } from '../../lib/store';
 import { BAREME_TP_OCCITANIE_2026, num, ZONES, type Reglages } from '../../lib/calc';
 import { trouverCommune } from '../../lib/communes';
 import { Bouton, C, Carte, Champ, Ecran, Ligne, Note, Titre } from '../../components/ui';
+
+function MonMotDePasse() {
+  const [a, setA] = useState('');
+  const [b, setB] = useState('');
+  const [msg, setMsg] = useState<string>();
+  const [ok, setOk] = useState(false);
+  const changer = async () => {
+    setOk(false);
+    if (a.length < 8) { setMsg('8 caractères minimum.'); return; }
+    if (a !== b) { setMsg('Les deux saisies sont différentes.'); return; }
+    const { error } = await supabase.auth.updateUser({ password: a });
+    if (error) { setMsg(/different|same/i.test(error.message) ? 'Choisissez un mot de passe différent de l\'actuel.' : 'Changement impossible : vérifiez la connexion internet.'); return; }
+    setA(''); setB(''); setOk(true); setMsg('Mot de passe changé.');
+  };
+  return (
+    <Carte>
+      <Titre>Mon mot de passe</Titre>
+      <Ligne>
+        <Champ label="Nouveau mot de passe" value={a} onChangeText={setA} secret />
+        <Champ label="Confirmer" value={b} onChangeText={setB} secret />
+      </Ligne>
+      <Bouton titre="Changer mon mot de passe" onPress={changer} />
+      {msg ? <Text style={{ fontSize: 15, color: ok ? C.ink : C.err }}>{msg}</Text> : null}
+    </Carte>
+  );
+}
 
 const txt = (v: number | undefined) => (v ? String(v).replace('.', ',') : '');
 
@@ -41,10 +69,24 @@ export default function ReglagesEcran() {
     setMsg('Réglages enregistrés.');
   };
 
-  if (profil?.role !== 'admin') return <Ecran><Carte><Note>Réglages réservés au responsable.</Note><Bouton titre="Se déconnecter" onPress={deconnexion} /></Carte></Ecran>;
+  if (profil?.role !== 'admin') return (
+    <Ecran>
+      <Carte>
+        <Titre>Mon compte</Titre>
+        <Note>Connecté : {profil?.nom ?? '…'} (chef de chantier). Les réglages de l'entreprise sont gérés par le responsable.</Note>
+        <Bouton titre="Se déconnecter" onPress={deconnexion} />
+      </Carte>
+      <MonMotDePasse />
+    </Ecran>
+  );
 
   return (
     <Ecran>
+      <Carte>
+        <Titre>Comptes et accès</Titre>
+        <Note>Créer les comptes des chefs de chantier, changer un mot de passe, désactiver un accès.</Note>
+        <Bouton type="principal" titre="Gérer les comptes" onPress={() => router.push('/comptes')} />
+      </Carte>
       <Carte>
         <Titre>Déplacements et paniers</Titre>
         <Champ label="Point de départ des zones" value={dep} onChangeText={setDep} placeholder="Lourdes (65)" />
@@ -82,6 +124,7 @@ export default function ReglagesEcran() {
         <Note>Connecté : {profil?.nom} (responsable){derniereSynchro ? ` · dernière synchro ${new Date(derniereSynchro).toLocaleString('fr-FR')}` : ''}</Note>
         <Bouton titre="Se déconnecter" onPress={deconnexion} />
       </Carte>
+      <MonMotDePasse />
     </Ecran>
   );
 }

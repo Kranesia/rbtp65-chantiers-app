@@ -1,0 +1,5 @@
+project_id = "pfxaslhjaxwyyzvsurmi"
+
+[functions.comptes]
+# Le jeton est vérifié dans la fonction (compatible avec les nouvelles clés de signature).
+verify_jwt = false

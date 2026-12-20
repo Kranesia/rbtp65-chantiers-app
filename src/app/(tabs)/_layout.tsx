@@ -15,8 +15,8 @@ export default function Onglets() {
   return (
     <Tabs screenOptions={{
       headerStyle: { backgroundColor: C.ink }, headerTintColor: '#fff', headerTitleStyle: { fontWeight: '700' },
-      tabBarStyle: { backgroundColor: C.ink, borderTopColor: '#333' },
-      tabBarActiveTintColor: '#fff', tabBarInactiveTintColor: '#a7a097',
+      tabBarStyle: { backgroundColor: C.ink, borderTopColor: '#444' },
+      tabBarActiveTintColor: C.acc, tabBarInactiveTintColor: '#a7a097',
     }}>
       <Tabs.Screen name="index" options={{ title: 'Saisir', tabBarIcon: icone('add-circle-outline') }} />
       <Tabs.Screen name="journal" options={{ title: 'Journal', tabBarIcon: icone('list-outline') }} />

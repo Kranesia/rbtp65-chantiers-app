@@ -41,7 +41,7 @@ export default function Connexion() {
           {!configured && <Note>Application non configurée : renseignez EXPO_PUBLIC_SUPABASE_URL et EXPO_PUBLIC_SUPABASE_ANON_KEY.</Note>}
           <Champ label="E-mail" value={email} onChangeText={setEmail} clavier="email-address" />
           <Champ label="Mot de passe" value={mdp} onChangeText={setMdp} />
-          {msg ? <Text style={{ color: C.acc, fontSize: 15 }}>{msg}</Text> : null}
+          {msg ? <Text style={{ color: C.err, fontSize: 15 }}>{msg}</Text> : null}
           <Bouton type="principal" titre={attente ? 'Connexion…' : 'Se connecter'} onPress={connecter} disabled={attente || !email || !mdp} />
           <Bouton titre="Mot de passe oublié" onPress={oubli} />
           <Note>Les comptes sont créés par le responsable de l'entreprise.</Note>

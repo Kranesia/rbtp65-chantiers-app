@@ -204,7 +204,7 @@ export default function Saisir() {
             <Bouton type="principal" titre={editId ? 'Enregistrer la modification' : 'Enregistrer'} onPress={enregistrer} />
           </Ligne>
         </Ligne>
-        {msg ? <Text style={{ fontSize: 15, color: msg.startsWith('Champ') || msg.startsWith('Choisissez') ? C.acc : C.ink }}>{msg}</Text> : null}
+        {msg ? <Text style={{ fontSize: 15, color: msg.startsWith('Champ') || msg.startsWith('Choisissez') ? C.err : C.ink }}>{msg}</Text> : null}
       </Carte>
       <Carte>
         <Titre>Saisies du {fmtDate(String(f.date))}</Titre>

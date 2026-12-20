@@ -8,8 +8,9 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { pad, ymd, fmtDate } from '../lib/calc';
 
 export const C = {
-  bg: '#e7e4df', ink: '#111111', mute: '#5f5a53', panel: '#ffffff', line: '#d6d1c9',
-  acc: '#c8371e', soft: '#f3f1ed', brun: '#6b5d4f',
+  // Couleurs RBTP65 : anthracite et orange du logo. Le rouge est réservé aux erreurs et suppressions.
+  bg: '#ebe9e6', ink: '#333333', mute: '#5f5a53', panel: '#ffffff', line: '#d6d1c9',
+  acc: '#f08700', accTxt: '#1d1d1d', soft: '#f4f2ef', brun: '#6b5d4f', err: '#c8371e',
 };
 
 export function Ecran({ children }: { children: React.ReactNode }) {
@@ -43,17 +44,18 @@ export function Bouton({ titre, onPress, type = 'normal', disabled, petit }: {
       style={({ pressed }) => [
         s.bouton, petit && s.boutonPetit,
         type === 'principal' && { backgroundColor: C.acc, borderColor: C.acc },
-        type === 'danger' && { borderColor: C.acc },
+        type === 'danger' && { borderColor: C.err },
         (pressed || disabled) && { opacity: 0.6 },
       ]}>
-      <Text style={[s.boutonTxt, petit && { fontSize: 14 }, type === 'principal' && { color: '#fff' }, type === 'danger' && { color: C.acc }]}>{titre}</Text>
+      <Text style={[s.boutonTxt, petit && { fontSize: 14 }, type === 'principal' && { color: C.accTxt }, type === 'danger' && { color: C.err }]}>{titre}</Text>
     </Pressable>
   );
 }
 
-export function Champ({ label, value, onChangeText, clavier, placeholder, requis, multiline, style, onBlur }: {
+export function Champ({ label, value, onChangeText, clavier, placeholder, requis, multiline, style, onBlur, secret, sansMajuscule }: {
   label: string; value: string; onChangeText: (v: string) => void; clavier?: KeyboardTypeOptions;
   placeholder?: string; requis?: boolean; multiline?: boolean; style?: ViewStyle; onBlur?: () => void;
+  secret?: boolean; sansMajuscule?: boolean;
 }) {
   return (
     <View style={[{ minWidth: 150, flexGrow: 1, flexShrink: 1 }, style]}>
@@ -62,6 +64,7 @@ export function Champ({ label, value, onChangeText, clavier, placeholder, requis
         style={[s.input, multiline && { minHeight: 70, textAlignVertical: 'top' }]}
         value={value} onChangeText={onChangeText} keyboardType={clavier} placeholder={placeholder}
         placeholderTextColor="#9a948c" multiline={multiline} onBlur={onBlur}
+        secureTextEntry={secret} autoCapitalize={sansMajuscule || secret ? 'none' : undefined} autoCorrect={sansMajuscule || secret ? false : undefined}
       />
     </View>
   );
@@ -102,8 +105,8 @@ export function Segments<T extends string>({ options, value, onChange }: {
     <View style={s.segments}>
       {options.map((o, i) => (
         <Pressable key={o.value} onPress={() => onChange(o.value)}
-          style={[s.segment, i > 0 && { borderLeftWidth: 1, borderLeftColor: C.ink }, value === o.value && { backgroundColor: C.ink }]}>
-          <Text style={[s.segmentTxt, value === o.value && { color: '#fff' }]}>{o.label}</Text>
+          style={[s.segment, i > 0 && { borderLeftWidth: 1, borderLeftColor: C.ink }, value === o.value && { backgroundColor: C.acc }]}>
+          <Text style={[s.segmentTxt, value === o.value && { color: C.accTxt }]}>{o.label}</Text>
         </Pressable>
       ))}
     </View>

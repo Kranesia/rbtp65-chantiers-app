@@ -20,7 +20,7 @@ export function EnTete({ tous = true }: { tous?: boolean }) {
     <View style={{ gap: 8 }}>
       <Choix label="Chantier" value={cur} options={options} onChange={setCur} recherche placeholder="Choisir un chantier" />
       <Pressable onPress={synchroniser}>
-        <Text style={[s.note, (!enLigne || erreur) && { color: C.acc }]}>
+        <Text style={[s.note, (!enLigne || erreur) && { color: C.err }]}>
           {!enLigne ? `Hors ligne · ${enAttente} saisie${enAttente > 1 ? 's' : ''} en attente d'envoi`
             : erreur ? `Synchronisation en échec : ${erreur} (toucher pour réessayer)`
               : synchro ? 'Synchronisation…'
