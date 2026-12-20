@@ -56,7 +56,7 @@ export function Champ({ label, value, onChangeText, clavier, placeholder, requis
   placeholder?: string; requis?: boolean; multiline?: boolean; style?: ViewStyle; onBlur?: () => void;
 }) {
   return (
-    <View style={[{ flexBasis: 150, flexGrow: 1 }, style]}>
+    <View style={[{ minWidth: 150, flexGrow: 1, flexShrink: 1 }, style]}>
       <Text style={s.label}>{label}{requis ? ' *' : ''}</Text>
       <TextInput
         style={[s.input, multiline && { minHeight: 70, textAlignVertical: 'top' }]}
@@ -75,7 +75,7 @@ export function ChampSuggere(props: Parameters<typeof Champ>[0] & { suggestions:
     return props.suggestions.filter(x => x && x.toLowerCase() !== v && (!v || x.toLowerCase().includes(v))).slice(0, 6);
   }, [props.value, props.suggestions]);
   return (
-    <View style={[{ flexBasis: 150, flexGrow: 1 }, props.style]}>
+    <View style={[{ minWidth: 150, flexGrow: 1, flexShrink: 1 }, props.style]}>
       <Text style={s.label}>{props.label}{props.requis ? ' *' : ''}</Text>
       <TextInput
         style={s.input} value={props.value} onChangeText={props.onChangeText} placeholder={props.placeholder}
@@ -134,7 +134,7 @@ export function Choix({ label, value, options, onChange, placeholder = 'Choisirâ
     return n ? options.filter(o => `${o.label} ${o.groupe ?? ''} ${o.detail ?? ''}`.toLowerCase().includes(n)) : options;
   }, [q, options]);
   return (
-    <View style={[{ flexBasis: 150, flexGrow: 1 }, style]}>
+    <View style={[{ minWidth: 150, flexGrow: 1, flexShrink: 1 }, style]}>
       <Text style={s.label}>{label}</Text>
       <Pressable style={[s.input, { justifyContent: 'center' }]} onPress={() => setOuvert(true)} accessibilityRole="button">
         <Text style={{ fontSize: 16, color: courant ? C.ink : '#9a948c' }} numberOfLines={1}>{courant?.label ?? placeholder}</Text>
@@ -185,7 +185,7 @@ export function ChampDate({ label, value, onChange, mode = 'date', style }: {
   const d = mode === 'date' ? dateDe(value) : heureDe(value);
   const choisi = (x: Date) => onChange(mode === 'date' ? ymd(x) : `${pad(x.getHours())}:${pad(x.getMinutes())}`);
   return (
-    <View style={[{ flexBasis: 140, flexGrow: 1 }, style]}>
+    <View style={[{ minWidth: 140, flexGrow: 1, flexShrink: 1 }, style]}>
       <Text style={s.label}>{label}</Text>
       {Platform.OS === 'web' ? (
         <View style={[s.input, { justifyContent: 'center' }]}>
@@ -227,7 +227,7 @@ export const s = StyleSheet.create({
   segments: { flexDirection: 'row', borderWidth: 1, borderColor: C.ink, borderRadius: 7, overflow: 'hidden' },
   segment: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', backgroundColor: C.panel },
   segmentTxt: { fontSize: 16, fontWeight: '700', color: C.ink },
-  case: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, flexBasis: 150, flexGrow: 1 },
+  case: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, minWidth: 150, flexGrow: 1, flexShrink: 1 },
   suggestions: { borderWidth: 1, borderColor: C.line, borderRadius: 5, backgroundColor: C.panel, marginTop: 2 },
   suggestion: { paddingVertical: 11, paddingHorizontal: 11, borderBottomWidth: 1, borderBottomColor: C.soft },
   groupe: { fontSize: 13, fontWeight: '700', color: C.mute, marginTop: 14, marginBottom: 6 },

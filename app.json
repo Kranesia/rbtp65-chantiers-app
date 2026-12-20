@@ -17,7 +17,7 @@
     "android": {
       "package": "fr.rbtp65.chantiers",
       "adaptiveIcon": {
-        "backgroundColor": "#111111",
+        "backgroundColor": "#ffffff",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

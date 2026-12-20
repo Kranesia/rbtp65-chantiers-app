@@ -56,8 +56,8 @@ export default function ReglagesEcran() {
         {ZONES.map(([z, a, b]) => (
           <Ligne key={z} style={{ alignItems: 'flex-end' }}>
             <View style={{ width: 70, paddingBottom: 12 }}><Text style={{ fontWeight: '700' }}>Zone {z}</Text><Text style={{ color: C.mute, fontSize: 12 }}>{a}–{b} km</Text></View>
-            <Champ label="Trajet (€)" value={zones[z]?.trajet ?? ''} onChangeText={v => setZones(p => ({ ...p, [z]: { ...p[z], trajet: v } }))} clavier="decimal-pad" style={{ flexBasis: 100 }} />
-            <Champ label="Transport (€)" value={zones[z]?.transport ?? ''} onChangeText={v => setZones(p => ({ ...p, [z]: { ...p[z], transport: v } }))} clavier="decimal-pad" style={{ flexBasis: 100 }} />
+            <Champ label="Trajet (€)" value={zones[z]?.trajet ?? ''} onChangeText={v => setZones(p => ({ ...p, [z]: { ...p[z], trajet: v } }))} clavier="decimal-pad" style={{ minWidth: 100 }} />
+            <Champ label="Transport (€)" value={zones[z]?.transport ?? ''} onChangeText={v => setZones(p => ({ ...p, [z]: { ...p[z], transport: v } }))} clavier="decimal-pad" style={{ minWidth: 100 }} />
           </Ligne>
         ))}
         <Bouton titre="Remplir avec le barème TP Occitanie 2026" onPress={bareme} />
@@ -68,7 +68,7 @@ export default function ReglagesEcran() {
         {agences.map((a, i) => (
           <Ligne key={i} style={{ alignItems: 'flex-end' }}>
             <Champ label="Agence" value={a.nom} onChangeText={v => setAgences(p => p.map((x, j) => (j === i ? { ...x, nom: v } : x)))} />
-            <Champ label="Coefficient" value={a.coef} onChangeText={v => setAgences(p => p.map((x, j) => (j === i ? { ...x, coef: v } : x)))} clavier="decimal-pad" style={{ flexBasis: 100 }} />
+            <Champ label="Coefficient" value={a.coef} onChangeText={v => setAgences(p => p.map((x, j) => (j === i ? { ...x, coef: v } : x)))} clavier="decimal-pad" style={{ minWidth: 100 }} />
             <Bouton petit type="danger" titre="Retirer" onPress={() => setAgences(p => p.filter((_, j) => j !== i))} />
           </Ligne>
         ))}

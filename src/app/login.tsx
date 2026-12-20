@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase, configured } from '../lib/supabase';
@@ -28,9 +28,13 @@ export default function Connexion() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.ink }}>
-      <View style={{ padding: 20, paddingTop: 40 }}>
-        <Text style={{ color: '#fff', fontSize: 34, fontWeight: '700' }}>Suivi de chantiers</Text>
-        <Text style={{ color: '#cfc8bf', fontSize: 16, marginTop: 6 }}>RBTP65 · matériaux, heures, locations</Text>
+      <View style={{ backgroundColor: '#fff', paddingHorizontal: 24, paddingTop: 28, paddingBottom: 18, alignItems: 'center' }}>
+        <Image source={require('../../assets/logo.png')} accessibilityLabel="RBTP65 Travaux publics"
+          style={{ width: 280, height: 130 }} resizeMode="contain" />
+      </View>
+      <View style={{ padding: 20, paddingBottom: 8 }}>
+        <Text style={{ color: '#fff', fontSize: 28, fontWeight: '700' }}>Suivi de chantiers</Text>
+        <Text style={{ color: '#cfc8bf', fontSize: 16, marginTop: 6 }}>Matériaux, heures, locations</Text>
       </View>
       <Ecran>
         <Carte>
