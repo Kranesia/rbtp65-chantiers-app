@@ -32,7 +32,7 @@ data/               export de la version web (non versionné)
 ## 1. Mettre en place Supabase (une fois)
 
 1. Créez un projet sur supabase.com. La région Europe (Paris ou Francfort) convient pour le RGPD.
-2. Dans **SQL Editor**, collez et exécutez `supabase/migrations/0001_init.sql`.
+2. Dans **SQL Editor**, collez et exécutez `supabase/migrations/0001_init.sql`, puis `supabase/migrations/0002_droits.sql`.
 3. Dans **Authentication → Providers → Email**, désactivez l'inscription libre (« Allow new users to sign up »). Seul le responsable crée les comptes.
 4. Créez les comptes dans **Authentication → Users → Add user**, avec e-mail et mot de passe. Chaque compte reçoit le rôle « chef ».
 5. Passez votre propre compte en administrateur. Dans le SQL Editor :
