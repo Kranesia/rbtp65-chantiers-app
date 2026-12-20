@@ -144,3 +144,10 @@ Côté serveur : fonction Supabase `supabase/functions/comptes` (seule à utilis
 ```bash
 npx supabase@latest functions deploy comptes --remote=pfxaslhjaxwyyzvsurmi --use-api --no-verify-jwt
 ```
+
+## Mise à jour automatique du catalogue (chaque nuit à minuit)
+
+Une tâche programmée Claude lit chaque nuit le catalogue Costructor (fournitures et matériels) et lance
+`node scripts/sync-catalogue.mjs --auto` : nouveaux articles ajoutés, prix modifiés mis à jour, articles supprimés retirés de la liste
+(les saisies déjà faites gardent leur prix). Sécurité : si la lecture semble incomplète (moins de 70 % des articles actuels), rien n'est modifié.
+Essai sans écriture : `node scripts/sync-catalogue.mjs --auto --essai`.
