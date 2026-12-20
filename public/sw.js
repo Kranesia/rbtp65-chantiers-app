@@ -1,7 +1,7 @@
 // Service worker : l'application s'ouvre même sans réseau (chantier en zone blanche).
 // Pages : réseau d'abord, sinon la version en cache. Fichiers de l'application : cache d'abord.
 // Les appels à Supabase (autre domaine) ne passent pas par ici : la file d'attente de l'application s'en charge.
-const CACHE = 'rbtp65-v1';
+const CACHE = 'rbtp65-v2';
 const BASE = new URL('./', self.location).pathname;
 
 self.addEventListener('install', (e) => {
@@ -27,4 +27,21 @@ self.addEventListener('fetch', (e) => {
       return r;
     }))
   );
+});
+
+// Rappels de 16 h 30 (Web Push envoyé par la fonction Supabase « rappel »).
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Chantiers RBTP65', {
+    body: d.body || 'Pense à saisir les heures du jour.',
+    icon: BASE + 'icon-192.png', badge: BASE + 'icon-192.png', data: { url: BASE },
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((liste) => {
+    for (const c of liste) if ('focus' in c) return c.focus();
+    return self.clients.openWindow(BASE);
+  }));
 });

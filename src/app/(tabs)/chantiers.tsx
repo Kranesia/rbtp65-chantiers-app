@@ -92,6 +92,7 @@ export default function Chantiers() {
               </Text>
               <Ligne style={{ justifyContent: 'flex-end' }}>
                 <Bouton petit titre="Ouvrir" onPress={() => { setCur(c.id); router.navigate('/'); }} />
+                <Bouton petit titre="Rapports" onPress={() => { setCur(c.id); router.push('/rapports'); }} />
                 <Bouton petit titre="Modifier" onPress={() => modifier(c)} />
                 <Bouton petit type={confirmer === c.id ? 'principal' : 'danger'}
                   titre={confirmer === c.id ? (l.length ? `Confirmer (+${l.length} saisies)` : 'Confirmer') : 'Supprimer'}

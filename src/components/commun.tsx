@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { Agrandir, Vignette } from './photos';
 import { useData, useSelection } from '../lib/store';
 import { cout, fmtDate, fmtEuro, fmtNum, zoneLabel, type Saisie } from '../lib/calc';
 import { Bouton, C, Choix, Ligne, Note, s } from './ui';
@@ -45,6 +46,7 @@ export function detail(e: Saisie): [string, string, string] {
 export function ListeSaisies({ saisies, nomChantier }: { saisies: Saisie[]; nomChantier?: (id: string) => string }) {
   const { supprimerSaisie } = useData();
   const [confirmer, setConfirmer] = useState<string>();
+  const [grande, setGrande] = useState<string>();
   if (!saisies.length) return <Note>Aucune saisie.</Note>;
   return (
     <View>
@@ -62,6 +64,7 @@ export function ListeSaisies({ saisies, nomChantier }: { saisies: Saisie[]; nomC
             </Ligne>
             <Text style={{ fontSize: 16, fontWeight: '700' }}>{a} <Text style={{ fontWeight: '400' }}>· {q}</Text></Text>
             {(b || nomChantier || e.note) ? <Text style={s.note}>{[nomChantier?.(e.chantier_id), b, e.note].filter(Boolean).join(' — ')}</Text> : null}
+            {e.photos?.length ? <Ligne>{e.photos.map(p => <Vignette key={p} chemin={p} taille={56} onPress={() => setGrande(p)} />)}</Ligne> : null}
             <Ligne style={{ justifyContent: 'flex-end' }}>
               <Bouton petit titre="Modifier" onPress={() => router.navigate({ pathname: '/', params: { edit: e.id } })} />
               <Bouton petit type={confirmer === e.id ? 'principal' : 'danger'} titre={confirmer === e.id ? 'Confirmer' : 'Supprimer'}
@@ -73,6 +76,7 @@ export function ListeSaisies({ saisies, nomChantier }: { saisies: Saisie[]; nomC
           </View>
         );
       })}
+      <Agrandir chemin={grande} onClose={() => setGrande(undefined)} />
     </View>
   );
 }

@@ -3,10 +3,36 @@ import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import { ouvrirConfidentialite } from '../../lib/liens';
+import { activerRappel, desactiverRappel, rappelActif, rappelPossible, RAPPEL_TEXTE } from '../../lib/rappel';
 import { useData } from '../../lib/store';
 import { BAREME_TP_OCCITANIE_2026, num, ZONES, type Reglages } from '../../lib/calc';
 import { trouverCommune } from '../../lib/communes';
-import { Bouton, C, Carte, Champ, Ecran, Ligne, Note, Titre } from '../../components/ui';
+import { Bouton, C, Carte, Case, Champ, Ecran, Ligne, Note, Titre } from '../../components/ui';
+
+function Rappel() {
+  const [actif, setActif] = useState(false);
+  const [msg, setMsg] = useState<string>();
+  const [occupe, setOccupe] = useState(false);
+  useEffect(() => { rappelActif().then(setActif).catch(() => {}); }, []);
+  const possible = rappelPossible();
+  const changer = async (v: boolean) => {
+    setOccupe(true); setMsg(undefined);
+    try {
+      if (v) { await activerRappel(); setMsg('Rappel activé sur ce téléphone.'); } else { await desactiverRappel(); setMsg('Rappel désactivé.'); }
+      setActif(v);
+    } catch (e) { setMsg((e as Error).message); }
+    finally { setOccupe(false); }
+  };
+  return (
+    <Carte>
+      <Titre>Rappel à 16 h 30</Titre>
+      <Note>{RAPPEL_TEXTE}</Note>
+      {possible.ok ? <Case label={occupe ? 'Patientez…' : 'Activer le rappel sur ce téléphone'} value={actif} onChange={v => { if (!occupe) changer(v); }} />
+        : <Text style={{ fontSize: 15, color: C.err }}>{possible.raison}</Text>}
+      {msg ? <Text style={{ fontSize: 15, color: /impossible|refusées|Ajoutez|indisponibles/.test(msg) ? C.err : C.ink }}>{msg}</Text> : null}
+    </Carte>
+  );
+}
 
 function MonMotDePasse() {
   const [a, setA] = useState('');
@@ -78,6 +104,7 @@ export default function ReglagesEcran() {
         <Bouton titre="Se déconnecter" onPress={deconnexion} />
         <Bouton petit titre="Politique de confidentialité" onPress={ouvrirConfidentialite} />
       </Carte>
+      <Rappel />
       <MonMotDePasse />
     </Ecran>
   );
@@ -127,6 +154,7 @@ export default function ReglagesEcran() {
         <Bouton titre="Se déconnecter" onPress={deconnexion} />
         <Bouton petit titre="Politique de confidentialité" onPress={ouvrirConfidentialite} />
       </Carte>
+      <Rappel />
       <MonMotDePasse />
     </Ecran>
   );

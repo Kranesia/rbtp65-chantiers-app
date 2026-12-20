@@ -64,7 +64,7 @@ export function texte(s: unknown) {
   }).join('').trim();
 }
 
-function couper(t: string, police: PDFFont, taille: number, largeur: number): string[] {
+export function couper(t: string, police: PDFFont, taille: number, largeur: number): string[] {
   const lignes: string[] = [];
   for (const para of texte(t).split('\n')) {
     let cur = '';
@@ -84,12 +84,12 @@ function couper(t: string, police: PDFFont, taille: number, largeur: number): st
   return lignes.length ? lignes : [''];
 }
 
-const ORANGE = rgb(0xf0 / 255, 0x87 / 255, 0);
-const ENCRE = rgb(0.2, 0.2, 0.2);
-const GRIS = rgb(0.42, 0.42, 0.42);
-const FOND = rgb(0.937, 0.945, 0.96);
-const TRAIT = rgb(0.85, 0.86, 0.88);
-const BLANC = rgb(1, 1, 1);
+export const ORANGE = rgb(0xf0 / 255, 0x87 / 255, 0);
+export const ENCRE = rgb(0.2, 0.2, 0.2);
+export const GRIS = rgb(0.42, 0.42, 0.42);
+export const FOND = rgb(0.937, 0.945, 0.96);
+export const TRAIT = rgb(0.85, 0.86, 0.88);
+export const BLANC = rgb(1, 1, 1);
 
 export function adresseLivraison(c: Commande, chantier?: { nom: string; adresse?: string; ville?: string } | null): string[] {
   if (c.livraison.mode === 'retrait') return ['Enlèvement sur place'];

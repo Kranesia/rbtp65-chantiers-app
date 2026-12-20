@@ -15,6 +15,7 @@ export type Chantier = {
   lon?: number | null;
   statut: 'en cours' | 'terminé';
   costructor_id?: string | null; // chantier Costructor relié (posé par la synchro de nuit)
+  devis_id?: string | null; // devis Costructor servant de budget
   updated_at?: string;
   supprime?: boolean;
 };
@@ -34,6 +35,7 @@ export type Saisie = {
   // location
   materiel?: string; loueur?: string; duree?: number; lunite?: string; transport?: number; chauffeur?: boolean;
   note?: string;
+  photos?: string[]; // chemins dans le stockage (ex. photo du bon de livraison)
   updated_at?: string;
   supprime?: boolean;
 };

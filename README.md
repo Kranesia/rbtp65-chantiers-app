@@ -177,3 +177,11 @@ Mettre à jour la date et le contenu si l'application traite de nouvelles donné
 - Numérotation propre à l'application : `BCA<année>-<initiales><rang>` (ex. BCA2026-BR001), distincte des numéros Costructor (BCF…).
 - Statuts : brouillon → envoyée → livrée (ajoute les articles aux saisies matériaux/locations du chantier) ou annulée.
 - Les bons ne sont pas envoyés dans Costructor (ils ne comptent pas dans sa rentabilité). Mentions légales : `src/lib/entreprise.ts` ; mise en page : `src/lib/commande.ts`.
+
+## Rapports de chantier, photos, budget, rappel de 16 h 30
+
+- **Rapport journalier** (Saisir → « Rapport de chantier du jour », ou Chantiers → Rapports) : météo, intempéries (heures d'arrêt), travaux réalisés, problèmes, sécurité, visites, jusqu'à 10 photos. Effectif, engins et livraisons sont repris des saisies du jour. PDF partageable (client, maître d'œuvre). Chaque nuit, le texte du rapport est publié sur le fil du chantier dans Costructor (privé, sans les photos : Costructor n'accepte pas l'envoi automatique de fichiers).
+- **Photos** : stockage Supabase privé (`photos`), compressées à 1600 px ; prises hors ligne, elles partent au retour du réseau. Photo du **bon de livraison** sur les saisies matériaux (vignettes dans le journal).
+- **Budget prévu / réel** (Récap, chantier sélectionné) : le responsable choisit le devis Costructor accepté du chantier ; la nuit, le détail du devis est lu (`quote_get`) et transformé en postes (fournitures, engins, main-d'œuvre, sous-traitance, prix d'achat). L'application compare avec les saisies : quantités, coûts, heures, dépenses hors devis, marge projetée.
+- **Rappel 16 h 30** (Réglages, chacun sur son téléphone) : sur le site installé, notification Web Push envoyée par la fonction Supabase `rappel` (pg_cron, lundi–vendredi) seulement si les heures du jour ou le rapport ne sont pas saisis ; iPhone : iOS 16.4+ et application ajoutée à l'écran d'accueil. Dans l'application native : notification locale programmée.
+  Clés VAPID : publique dans `src/lib/rappel.web.ts`, privée et secret d'appel dans les secrets des fonctions Supabase.

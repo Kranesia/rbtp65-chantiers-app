@@ -8,10 +8,12 @@ import Storage from './kv';
 import { randomUUID } from 'expo-crypto';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import { effacerPhotosLocales, envoyerPhotos } from './photos';
 import { REGLAGES_DEFAUT, type Article, type Chantier, type Reglages, type Saisie } from './calc';
 import type { Commande, Fournisseur } from './commande';
+import type { Rapport } from './rapport';
 
-type Table = 'chantiers' | 'saisies' | 'reglages' | 'commandes';
+type Table = 'chantiers' | 'saisies' | 'reglages' | 'commandes' | 'rapports';
 type Op = { table: Table; id: string; row: Record<string, unknown> };
 type Profil = { nom: string; role: 'admin' | 'chef'; actif: boolean };
 export type Membre = { id: string; prenom: string; nom: string; role?: string };
@@ -22,6 +24,8 @@ type Etat = {
   catalogue: Record<string, Article>;
   equipe: Record<string, Membre>;
   commandes: Record<string, Commande>;
+  rapports: Record<string, Rapport>;
+  devis: Record<string, Devis>;
   fournisseurs: Record<string, Fournisseur>;
   reglages: Reglages;
   curseurs: Partial<Record<TableLue | 'reglages', string>>;
@@ -31,7 +35,7 @@ type Etat = {
 };
 
 const CLE = 'etat-v1';
-const VIDE: Etat = { chantiers: {}, saisies: {}, catalogue: {}, equipe: {}, commandes: {}, fournisseurs: {}, reglages: REGLAGES_DEFAUT, curseurs: {}, file: [] };
+const VIDE: Etat = { chantiers: {}, saisies: {}, catalogue: {}, equipe: {}, commandes: {}, rapports: {}, devis: {}, fournisseurs: {}, reglages: REGLAGES_DEFAUT, curseurs: {}, file: [] };
 
 export const nouvelId = () => randomUUID();
 
@@ -45,8 +49,15 @@ const versLigneCommande = (c: Commande) => {
   return { id, numero, chantier_id, date, data, supprime: Boolean(supprime) };
 };
 const depuisLigneCommande = (r: any): Commande => ({ ...(r.data ?? {}), id: r.id, numero: r.numero, chantier_id: r.chantier_id, date: r.date, updated_at: r.updated_at, supprime: r.supprime });
-type TableLue = 'chantiers' | 'saisies' | 'catalogue' | 'costructor_equipe' | 'commandes' | 'costructor_fournisseurs';
-const CLES: Record<TableLue, keyof Etat> = { chantiers: 'chantiers', saisies: 'saisies', catalogue: 'catalogue', costructor_equipe: 'equipe', commandes: 'commandes', costructor_fournisseurs: 'fournisseurs' };
+const versLigneRapport = (r: Rapport) => {
+  const { id, chantier_id, date, supprime, updated_at: _u, ...data } = r;
+  return { id, chantier_id, date, data, supprime: Boolean(supprime) };
+};
+const depuisLigneRapport = (r: any): Rapport => ({ photos: [], meteo: [], ...(r.data ?? {}), id: r.id, chantier_id: r.chantier_id, date: r.date, updated_at: r.updated_at, supprime: r.supprime });
+export type Devis = { id: string; numero: string; client?: string; objet?: string; montant_ht?: number; statut?: string; emis_le?: string; budget?: PosteBudget[] | null; budget_maj?: string };
+export type PosteBudget = { cle: string; nom: string; type: 'supply' | 'material' | 'workforce' | 'subcontract' | 'autre'; unite: string; qte: number; prix: number };
+type TableLue = 'chantiers' | 'saisies' | 'catalogue' | 'costructor_equipe' | 'commandes' | 'costructor_fournisseurs' | 'rapports' | 'costructor_devis';
+const CLES: Record<TableLue, keyof Etat> = { chantiers: 'chantiers', saisies: 'saisies', catalogue: 'catalogue', costructor_equipe: 'equipe', commandes: 'commandes', costructor_fournisseurs: 'fournisseurs', rapports: 'rapports', costructor_devis: 'devis' };
 const versLigneChantier = (c: Chantier) => {
   const { updated_at: _u, ...row } = c;
   return { ...row, supprime: Boolean(c.supprime) };
@@ -66,7 +77,11 @@ type Ctx = {
   catalogue: Article[];
   equipe: Membre[];
   commandes: Commande[];
+  rapports: Rapport[];
+  devis: Devis[];
   fournisseurs: Fournisseur[];
+  enregistrerRapport: (r: Rapport) => void;
+  supprimerRapport: (id: string) => void;
   reglages: Reglages;
   enregistrerCommande: (c: Commande) => void;
   supprimerCommande: (id: string) => void;
@@ -138,7 +153,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           for (const r of data) {
             if (attente.has(`${table}:${r.id}`)) continue;
             if (r.supprime) { delete coll[r.id]; continue; }
-            coll[r.id] = table === 'saisies' ? depuisLigneSaisie(r) : table === 'commandes' ? depuisLigneCommande(r) : r;
+            coll[r.id] = table === 'saisies' ? depuisLigneSaisie(r) : table === 'commandes' ? depuisLigneCommande(r) : table === 'rapports' ? depuisLigneRapport(r) : r;
           }
           return { ...e, [cle]: coll, curseurs: { ...e.curseurs, [table]: data[data.length - 1].updated_at } };
         });
@@ -151,6 +166,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     await tirer('costructor_equipe');
     await tirer('commandes');
     await tirer('costructor_fournisseurs');
+    await tirer('rapports');
+    await tirer('costructor_devis');
     const { data: reg, error } = await supabase.from('reglages').select('*').eq('id', 1).maybeSingle();
     if (error) throw error;
     if (reg && !attente.has('reglages:1')) maj(e => ({ ...e, reglages: { ...REGLAGES_DEFAUT, ...reg.data } }));
@@ -165,6 +182,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const { data: p } = await supabase.from('profils').select('nom, role, actif').eq('id', data.session.user.id).maybeSingle();
       if (p) maj(e => ({ ...e, profil: p as Profil }));
       await envoyer();
+      await envoyerPhotos();
       await recevoir();
       maj(e => ({ ...e, derniereSynchro: new Date().toISOString() }));
       setErreur(undefined);
@@ -229,6 +247,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     enFile({ table: 'commandes', id, row: versLigneCommande({ ...c, supprime: true }) });
   }, [maj, enFile]);
 
+  const enregistrerRapport = useCallback((r: Rapport) => {
+    maj(e => ({ ...e, rapports: { ...e.rapports, [r.id]: r } }));
+    enFile({ table: 'rapports', id: r.id, row: versLigneRapport(r) });
+  }, [maj, enFile]);
+
+  const supprimerRapport = useCallback((id: string) => {
+    const r = ref.current.rapports[id]; if (!r) return;
+    maj(e => { const c = { ...e.rapports }; delete c[id]; return { ...e, rapports: c }; });
+    enFile({ table: 'rapports', id, row: versLigneRapport({ ...r, supprime: true }) });
+  }, [maj, enFile]);
+
   const enregistrerReglages = useCallback((r: Reglages) => {
     maj(e => ({ ...e, reglages: r }));
     enFile({ table: 'reglages', id: '1', row: { id: 1, data: r } });
@@ -236,6 +265,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const deconnexion = useCallback(async () => {
     await supabase.auth.signOut();
+    await effacerPhotosLocales().catch(() => {});
     maj(() => VIDE);
   }, [maj]);
 
@@ -248,12 +278,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     catalogue: Object.values(etat.catalogue),
     equipe: Object.values(etat.equipe ?? {}).filter(m => m.role !== 'accountant').sort((a, b) => `${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`)),
     commandes: Object.values(etat.commandes ?? {}).sort((a, b) => b.date.localeCompare(a.date) || b.numero.localeCompare(a.numero)),
+    rapports: Object.values(etat.rapports ?? {}).sort((a, b) => b.date.localeCompare(a.date)),
+    devis: Object.values(etat.devis ?? {}).filter((d: any) => !d.supprime).sort((a, b) => (b.emis_le ?? '').localeCompare(a.emis_le ?? '')),
+    enregistrerRapport, supprimerRapport,
     fournisseurs: Object.values(etat.fournisseurs ?? {}).filter((f: any) => !f.supprime).sort((a, b) => a.nom.localeCompare(b.nom)),
     reglages: etat.reglages,
     enregistrerCommande, supprimerCommande,
     enregistrerSaisie, supprimerSaisie, enregistrerChantier, supprimerChantier, enregistrerReglages,
     synchroniser, deconnexion,
-  }), [etat, pret, session, enLigne, synchro, erreur, enregistrerCommande, supprimerCommande, enregistrerSaisie, supprimerSaisie, enregistrerChantier, supprimerChantier, enregistrerReglages, synchroniser, deconnexion]);
+  }), [etat, pret, session, enLigne, synchro, erreur, enregistrerRapport, supprimerRapport, enregistrerCommande, supprimerCommande, enregistrerSaisie, supprimerSaisie, enregistrerChantier, supprimerChantier, enregistrerReglages, synchroniser, deconnexion]);
 
   return <DataContext.Provider value={valeur}>{children}</DataContext.Provider>;
 }

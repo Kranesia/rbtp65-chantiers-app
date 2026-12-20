@@ -4,6 +4,7 @@ import { useData, useSelection } from '../../lib/store';
 import { cout, fmtEuro, fmtNum, num, ymd, type Saisie } from '../../lib/calc';
 import { C, Carte, Ecran, Ligne, Note, Segments, Titre } from '../../components/ui';
 import { EnTete } from '../../components/commun';
+import { BudgetChantier } from '../../components/budget';
 
 type Periode = 'all' | 'week' | 'month' | 'last';
 function bornes(p: Periode): [string, string] {
@@ -60,6 +61,7 @@ export default function Recap() {
   return (
     <Ecran>
       <EnTete />
+      {cur ? <BudgetChantier chantierId={cur} /> : null}
       <Segments value={p} onChange={setP} options={[{ value: 'all', label: 'Tout' }, { value: 'week', label: 'Semaine' }, { value: 'month', label: 'Mois' }, { value: 'last', label: 'M-1' }]} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 1, backgroundColor: C.line, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: C.line }}>
         {chiffres.map(([a, b]) => (

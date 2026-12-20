@@ -8,6 +8,9 @@
 //   node scripts/costructor.mjs pointes <saisie_id> '<{"travail1":"tse_…",…}>'   pointages créés ou mis à jour
 //   node scripts/costructor.mjs signale <saisie_id>        anciens pointages marqués « à supprimer » dans Costructor
 //   node scripts/costructor.mjs interim <chantier_id>      heures d'intérim envoyées sur le chantier
+//   node scripts/costructor.mjs poste <rapport_id> <pp_id>  rapport publié sur le fil du chantier Costructor
+//   node scripts/costructor.mjs devis --auto              devis acceptés lus dans les résultats quote_list enregistrés
+//   node scripts/costructor.mjs budget <devis_id> [--auto | fichier]   budget calculé depuis le résultat quote_get
 //   node scripts/costructor.mjs bilan                      résumé de l'état des envois
 //   node scripts/costructor.mjs fournisseurs --auto        fournisseurs lus dans les résultats contact_list enregistrés (12 dernières heures)
 import { createHash } from 'node:crypto';
@@ -16,6 +19,7 @@ import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { sql, q } from './_supabase-admin.mjs';
+import { budgetDevis, texte as texteHtml } from './budget-devis.mjs';
 
 // Seules les saisies créées à partir de cette date sont envoyées (les essais d'avant restent dans l'application).
 export const DEBUT = process.env.COSTRUCTOR_DEBUT || '2026-12-21T00:00:00+01:00';
@@ -70,6 +74,23 @@ function charger() {
     where type = 'mo' and created_at >= ${q(DEBUT)}`).map((r) => ({ ...r.data, id: r.id, chantier_id: r.chantier_id, date: r.date, supprime: r.supprime }));
   const envois = new Map(sql(`select * from public.costructor_envois`).map((r) => [r.saisie_id, r]));
   return { chantiers: new Map(chantiers.map((c) => [c.id, c])), chantiersListe: chantiers, saisies, envois };
+}
+
+const nb2 = (n) => (Math.round((Number(n) || 0) * 100) / 100).toString().replace('.', ',');
+const dateFr = (ymd) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}/${ymd.slice(0, 4)}`;
+// Même texte que l'application (src/lib/rapport.ts, texteRapport).
+export function texteRapport(r, chantierNom) {
+  const l = [`📋 Rapport de chantier du ${dateFr(r.date)}${chantierNom ? ` – ${chantierNom}` : ''}${r.auteur ? ` (${r.auteur})` : ''}`];
+  l.push(`Météo : ${(r.meteo ?? []).join(', ') || '—'}${r.temperature ? `, ${r.temperature}` : ''}${r.intemperie ? ` – INTEMPÉRIES${r.heuresIntemperie ? ` (${nb2(r.heuresIntemperie)} h d'arrêt)` : ''}` : ''}`);
+  if (r.effectif?.length) l.push(`Effectif : ${r.effectif.map((e) => `${e.nom} ${nb2(e.heures)} h${e.interim ? ' (intérim)' : ''}`).join(', ')}`);
+  if (r.engins?.length) l.push(`Engins : ${r.engins.map((e) => `${e.nom} ${e.duree}`).join(', ')}`);
+  if (r.livraisons?.length) l.push(`Livraisons : ${r.livraisons.map((e) => `${e.nom} ${e.quantite}`).join(', ')}`);
+  l.push(`Travaux réalisés : ${r.travaux || '—'}`);
+  if (r.problemes) l.push(`Problèmes / observations : ${r.problemes}`);
+  if (r.securite) l.push(`Sécurité : ${r.securite}`);
+  if (r.visites) l.push(`Visites : ${r.visites}`);
+  if (r.photos?.length) l.push(`${r.photos.length} photo${r.photos.length > 1 ? 's' : ''} dans l'application Chantiers.`);
+  return l.join('\n');
 }
 
 function lignesInterim({ chantiers, saisies, envois }) {
@@ -154,6 +175,27 @@ function plan() {
       lignes,
     });
   }
+  // 4. Budgets : devis choisis sur un chantier dont le budget n'a pas encore été calculé.
+  const aCalculer = sql(`select distinct d.id, d.numero from public.chantiers c join public.costructor_devis d on d.id = c.devis_id
+    where not c.supprime and d.budget is null`);
+  for (const d of aCalculer) appels.push({
+    etape: 'budget', devis_id: d.id,
+    consigne: `quote_get { contractVersion: 2, id: "${d.id}" } (devis ${d.numero}). Puis : node scripts/costructor.mjs budget ${d.id} --auto  (si la réponse est revenue dans la conversation, l'enregistrer telle quelle dans un fichier JSON et passer son chemin à la place de --auto).`,
+  });
+
+  // 5. Rapports de chantier du jour ou des jours passés, pas encore publiés sur le fil du chantier.
+  const rapports = sql(`select r.id, r.chantier_id, r.date::text as date, r.data, c.nom, c.costructor_id from public.rapports r
+    join public.chantiers c on c.id = r.chantier_id
+    where not r.supprime and r.costructor_post is null and r.created_at >= ${q(DEBUT)}
+      and r.date <= (now() at time zone 'Europe/Paris')::date order by r.date`);
+  for (const r of rapports) {
+    if (!r.costructor_id) { avertissements.push(`Rapport du ${jjmm(r.date)} (${r.nom}) : chantier pas encore relié à Costructor.`); continue; }
+    appels.push({
+      etape: 'rapport', rapport_id: r.id,
+      consigne: `project_post_create { contractVersion: 2, projectId, message, visibility: "private" } avec exactement ces valeurs. Puis : node scripts/costructor.mjs poste ${r.id} <pp_… obtenu>`,
+      projectId: r.costructor_id, message: texteRapport({ ...r.data, date: r.date }, r.nom),
+    });
+  }
   return { appels, avertissements };
 }
 
@@ -207,6 +249,50 @@ if (cmd === '__module') {
     values (${q('interim:' + cid)}, ${q(cid)}, 'interim', ${q(empreinte(lignes))}, ${q(JSON.stringify({ lignes: lignes.length }))}::jsonb)
     on conflict (saisie_id) do update set empreinte = excluded.empreinte, pointages = excluded.pointages`);
   console.log(`Intérim enregistré : ${lignes.length} ligne(s).`);
+} else if (cmd === 'devis' || cmd === 'budget') {
+  const fichiers = args.filter((a) => !a.startsWith('--') && !/^quote_/.test(a));
+  if (args.includes('--auto')) {
+    const parcourir = (d, n) => {
+      if (n > 4 || !existsSync(d)) return;
+      for (const f of readdirSync(d)) {
+        const c = join(d, f); const st = statSync(c);
+        if (st.isDirectory()) parcourir(c, n + 1);
+        else if (/tool-results/.test(d) && Date.now() - st.mtimeMs < 12 * 3600e3) fichiers.push(c);
+      }
+    };
+    parcourir(join(homedir(), '.claude', 'projects'), 0);
+  }
+  const lire = (f) => { try { const j = JSON.parse(readFileSync(f, 'utf8')); return j.payload ?? j; } catch { return null; } };
+  if (cmd === 'devis') {
+    const vus = new Map();
+    for (const f of fichiers) {
+      const j = lire(f);
+      if (!Array.isArray(j?.data) || !String(j.data[0]?.id ?? '').startsWith('quote_')) continue;
+      for (const d of j.data) if (d.type === 'quote' && !d.model) vus.set(d.id, d);
+    }
+    const liste = [...vus.values()];
+    if (!liste.length) { console.log('Aucun devis lu.'); process.exit(0); }
+    const objet = (d) => { const m = String(d.description ?? '').match(/<strong>(.*?)<\/strong>/); return texteHtml(m ? m[1] : d.description).slice(0, 140) || null; };
+    sql(`insert into public.costructor_devis (id, numero, client, objet, montant_ht, statut, emis_le, supprime) values ${liste.map((d) =>
+      `(${[d.id, d.number, d.customer?.fullName || d.customer?.companyName || null, objet(d), Number(d.subtotal) || 0, d.statusLabel, d.issuedAt].map(q).join(',')}, false)`).join(',')}
+      on conflict (id) do update set numero = excluded.numero, client = excluded.client, objet = excluded.objet, montant_ht = excluded.montant_ht,
+      statut = excluded.statut, emis_le = excluded.emis_le, supprime = false`);
+    console.log(`Devis Costructor : ${liste.length} enregistrés.`);
+  } else {
+    const id = args.find((a) => /^quote_/.test(a));
+    if (!id) throw new Error('Identifiant de devis attendu (quote_…).');
+    const devis = fichiers.map(lire).find((j) => j?.id === id && Array.isArray(j.lines));
+    if (!devis) throw new Error(`Détail du devis ${id} introuvable : relancer quote_get.`);
+    const unites = Object.fromEntries(sql(`select id, unite from public.catalogue`).map((r) => [r.id, r.unite]));
+    const postes = budgetDevis(devis, unites);
+    sql(`update public.costructor_devis set budget = ${q(JSON.stringify(postes))}::jsonb, budget_maj = now(), montant_ht = ${Number(devis.subtotal) || 0} where id = ${q(id)}`);
+    console.log(`Budget du devis ${devis.number} : ${postes.length} postes, ${Math.round(postes.reduce((s, p) => s + p.qte * p.prix, 0))} € HT d'achats prévus.`);
+  }
+} else if (cmd === 'poste') {
+  const [rid, pp] = args;
+  if (!/^pp_/.test(pp ?? '')) throw new Error('Identifiant de publication attendu (pp_…).');
+  sql(`update public.rapports set costructor_post = ${q(pp)} where id = ${q(rid)}`);
+  console.log(`Rapport ${rid} publié (${pp}).`);
 } else if (cmd === 'fournisseurs') {
   const fichiers = args.filter((a) => !a.startsWith('--'));
   if (args.includes('--auto')) {

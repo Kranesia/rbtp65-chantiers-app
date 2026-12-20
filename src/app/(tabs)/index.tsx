@@ -8,6 +8,7 @@ import {
 } from '../../lib/calc';
 import { Bouton, C, Carte, Case, Champ, ChampDate, ChampSuggere, Choix, Ecran, Info, Ligne, Note, Segments, Titre } from '../../components/ui';
 import { EnTete, ListeSaisies, TYPES } from '../../components/commun';
+import { ChampPhotos } from '../../components/photos';
 
 type Form = Record<string, string | boolean>;
 const UNITES = ['t', 'm³', 'm²', 'ml', 'u', 'kg', 'L', 'sac', 'palette', 'forfait'];
@@ -34,6 +35,7 @@ export default function Saisir() {
   const [type, setType] = useState<TypeSaisie>('mat');
   const [f, setF] = useState<Form>(vierge('mat'));
   const [editId, setEditId] = useState<string>();
+  const [photos, setPhotos] = useState<string[]>([]);
   const [msg, setMsg] = useState<string>();
 
   // Ouverture d'une saisie à modifier depuis le journal
@@ -42,14 +44,14 @@ export default function Saisir() {
     const e = saisies.find(x => x.id === edit);
     if (e) {
       const form: Form = {};
-      for (const [k, v] of Object.entries(e)) form[k] = typeof v === 'boolean' ? v : str(v);
-      setType(e.type); setF(form); setEditId(e.id);
+      for (const [k, v] of Object.entries(e)) if (k !== 'photos') form[k] = typeof v === 'boolean' ? v : str(v);
+      setType(e.type); setF(form); setEditId(e.id); setPhotos(e.photos ?? []);
     }
     router.setParams({ edit: undefined });
   }, [edit, saisies]);
 
   const set = (k: string, v: string | boolean) => setF(p => ({ ...p, [k]: v }));
-  const changerType = (t: TypeSaisie) => { setType(t); setF(vierge(t)); setEditId(undefined); };
+  const changerType = (t: TypeSaisie) => { setType(t); setF(vierge(t)); setEditId(undefined); setPhotos([]); };
 
   const chantierId = editId ? String(f.chantier_id) : cur;
   const chantier = chantiers.find(c => c.id === chantierId);
@@ -82,6 +84,7 @@ export default function Saisir() {
     const nums = ['qte', 'pu', 'heures', 'taux', 'coef', 'pause', 'duree', 'transport'];
     const o: any = { id: editId ?? '', chantier_id: chantierId, type };
     for (const [k, v] of Object.entries(f)) o[k] = typeof v === 'boolean' ? v : nums.includes(k) ? (v === '' ? undefined : num(v)) : v;
+    if (photos.length) o.photos = photos; else delete o.photos;
     if (type === 'mo') {
       if (!interim) { delete o.agence; delete o.coef; }
       if (interim || !o.costructor_user || o.costructor_user === AUTRE) delete o.costructor_user;
@@ -93,7 +96,7 @@ export default function Saisir() {
       }
     }
     return o as Saisie;
-  }, [f, type, editId, chantierId, interim, zone, chantier, reglages, saisies]);
+  }, [f, type, editId, chantierId, interim, zone, chantier, reglages, saisies, photos]);
 
   const requis: Record<TypeSaisie, [string, string][]> = {
     mat: [['designation', 'Désignation'], ['qte', 'Quantité']],
@@ -114,7 +117,7 @@ export default function Saisir() {
       loc: ['date', 'loueur', 'lunite'],
     };
     setF(p => ({ ...vierge(type), ...Object.fromEntries(garder[type].filter(k => p[k] !== undefined).map(k => [k, p[k]])) }));
-    setEditId(undefined);
+    setEditId(undefined); setPhotos([]);
   };
 
   const duJour = saisies
@@ -126,6 +129,10 @@ export default function Saisir() {
   return (
     <Ecran>
       <EnTete tous={false} />
+      <Ligne>
+        <Bouton titre="Rapport de chantier du jour" onPress={() => router.push('/rapport')} />
+        <Bouton petit titre="Tous les rapports" onPress={() => router.push('/rapports')} />
+      </Ligne>
       <Carte>
         <Segments value={type} onChange={changerType}
           options={(['mat', 'mo', 'loc'] as const).map(t => ({ value: t, label: TYPES[t] }))} />
@@ -148,6 +155,7 @@ export default function Saisir() {
             <ChampSuggere label="Fournisseur" value={String(f.fournisseur ?? '')} onChangeText={v => set('fournisseur', v)} suggestions={suggestions('fournisseur')} />
           </Ligne>
           <Champ label="N° bon de livraison" value={String(f.bon ?? '')} onChangeText={v => set('bon', v)} />
+          <ChampPhotos label="Photo du bon de livraison" valeur={photos} onChange={setPhotos} dossier="bl" max={4} aide="Photographiez le bon signé : il servira à vérifier la facture du fournisseur." />
         </>}
 
         {type === 'mo' && <>

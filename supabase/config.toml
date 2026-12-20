@@ -3,3 +3,7 @@ project_id = "pfxaslhjaxwyyzvsurmi"
 [functions.comptes]
 # Le jeton est vérifié dans la fonction (compatible avec les nouvelles clés de signature).
 verify_jwt = false
+
+[functions.rappel]
+# Protégée par le secret RAPPEL_SECRET (en-tête x-rappel), appelée par pg_cron.
+verify_jwt = false
