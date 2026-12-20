@@ -187,7 +187,13 @@ export function ChampDate({ label, value, onChange, mode = 'date', style }: {
   return (
     <View style={[{ flexBasis: 140, flexGrow: 1 }, style]}>
       <Text style={s.label}>{label}</Text>
-      {Platform.OS === 'ios' ? (
+      {Platform.OS === 'web' ? (
+        <View style={[s.input, { justifyContent: 'center' }]}>
+          <input type={mode} value={value} step={mode === 'time' ? 300 : undefined}
+            onChange={(e) => e.currentTarget.value && onChange(e.currentTarget.value)}
+            style={{ border: 'none', background: 'transparent', fontSize: 16, color: C.ink, width: '100%', fontFamily: 'inherit', padding: 0 }} />
+        </View>
+      ) : Platform.OS === 'ios' ? (
         <View style={[s.input, { alignItems: 'flex-start', justifyContent: 'center' }]}>
           <DateTimePicker value={d} mode={mode} display="compact" locale="fr-FR" minuteInterval={5}
             onValueChange={(_e, x) => choisi(x)} />

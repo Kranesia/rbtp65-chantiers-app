@@ -37,7 +37,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "import:catalogue": "node scripts/import-catalogue.mjs",
-    "import:artifact": "node scripts/import-artifact.mjs"
+    "import:artifact": "node scripts/import-artifact.mjs",
+    "build:web": "node scripts/build-web.mjs"
   },
   "private": true
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Share } from 'react-native';
+import { Platform, Share } from 'react-native';
 import { useData, useSelection } from '../../lib/store';
 import { cout, fmtDate, fmtEuro, type TypeSaisie } from '../../lib/calc';
 import { Bouton, Carte, Champ, Ecran, Ligne, Note, Segments } from '../../components/ui';
@@ -29,7 +29,18 @@ export default function Journal() {
         d(e.qte ?? e.heures ?? e.duree), e.type === 'mo' ? 'h' : (e.unite ?? e.lunite), d(e.pu ?? e.taux), d(Math.round(cout(e) * 100) / 100),
         e.fournisseur ?? e.loueur, e.tache, e.zone, e.panier ? 'oui' : '', e.bon, e.note].map(c).join(';')),
     ];
-    Share.share({ title: 'Journal des saisies', message: lignes.join('\n') }).catch(() => {});
+    const csv = lignes.join('\n');
+    if (Platform.OS === 'web') {
+      // Site web : fichier CSV (partage natif sur iPhone, téléchargement sur ordinateur).
+      const fichier = new File(['\ufeff' + csv], `journal-${new Date().toISOString().slice(0, 10)}.csv`, { type: 'text/csv' });
+      const nav = navigator as Navigator & { canShare?: (d: object) => boolean };
+      if (nav.canShare?.({ files: [fichier] })) { nav.share({ files: [fichier], title: 'Journal des saisies' }).catch(() => {}); return; }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(fichier); a.download = fichier.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      return;
+    }
+    Share.share({ title: 'Journal des saisies', message: csv }).catch(() => {});
   };
 
   return (

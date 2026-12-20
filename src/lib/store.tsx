@@ -4,7 +4,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
-import Storage from 'expo-sqlite/kv-store';
+import Storage from './kv';
 import { randomUUID } from 'expo-crypto';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';

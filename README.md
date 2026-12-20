@@ -29,6 +29,17 @@ scripts/            import du catalogue Costructor et reprise des données de la
 data/               export de la version web (non versionné)
 ```
 
+## Version site web installable (iPhone et Android, sans store)
+
+L'application est aussi publiée comme site web : https://kranesia.github.io/rbtp65-chantiers-app/
+Sur iPhone : l'ouvrir dans **Safari**, bouton **Partager** → **Sur l'écran d'accueil**. Elle s'ouvre ensuite en plein écran comme une application, et fonctionne sans réseau (saisies envoyées au retour du réseau).
+Sur Android : Chrome → menu ⋮ → **Ajouter à l'écran d'accueil** (ou **Installer l'application**).
+
+- Publication automatique : chaque envoi sur `main` reconstruit le site (`.github/workflows/site.yml`, GitHub Pages).
+- En local : `npm run build:web` produit le site dans `dist/`.
+- Fichiers propres au web : `public/` (icônes, manifeste, service worker hors ligne), `src/lib/kv.web.ts` (stockage IndexedDB).
+- Pour un autre hébergement, changer `experiments.baseUrl` dans `app.json` (chemin du site, vide pour un domaine dédié).
+
 ## 1. Mettre en place Supabase (une fois)
 
 1. Créez un projet sur supabase.com. La région Europe (Paris ou Francfort) convient pour le RGPD.
