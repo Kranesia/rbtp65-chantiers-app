@@ -151,3 +151,15 @@ Une tâche programmée Claude lit chaque nuit le catalogue Costructor (fournitur
 `node scripts/sync-catalogue.mjs --auto` : nouveaux articles ajoutés, prix modifiés mis à jour, articles supprimés retirés de la liste
 (les saisies déjà faites gardent leur prix). Sécurité : si la lecture semble incomplète (moins de 70 % des articles actuels), rien n'est modifié.
 Essai sans écriture : `node scripts/sync-catalogue.mjs --auto --essai`.
+
+## Liaison des heures avec Costructor (chaque nuit)
+
+La même tâche de nuit :
+- **Équipe** : récupère les salariés Costructor, proposés dans la feuille d'heures (« Salarié »). Un nom hors liste (« Autre ») n'est pas envoyé.
+- **Chantiers** : chaque chantier « en cours » de l'application est créé dans Costructor (ou relié à un chantier actif du même nom).
+- **Salariés** : chaque feuille d'heures devient des pointages Costructor (travail coupé à 12 h par la pause, panier, déplacement avec zone z1a/z1b/z2… selon la distance), à valider dans Costructor.
+- **Intérimaires** : envoyés en heures manuelles du chantier (« [App] Intérim … »), coût horaire = coût complet de l'application / heures (brut × coef + panier + trajet + transport). Les heures manuelles saisies à la main dans Costructor sont conservées.
+- Modification dans l'application → pointages mis à jour. Suppression → pointages marqués « ⚠ À SUPPRIMER » (rien n'est supprimé automatiquement dans Costructor) et listés dans le compte rendu.
+- Seules les saisies créées à partir du 21/12/2026 sont envoyées (`DEBUT` dans `scripts/costructor.mjs`).
+
+Commandes : `node scripts/costructor.mjs plan` (ce qui reste à envoyer), `node scripts/costructor.mjs bilan`. Tests : `npm test`.

@@ -13,20 +13,22 @@ import { REGLAGES_DEFAUT, type Article, type Chantier, type Reglages, type Saisi
 type Table = 'chantiers' | 'saisies' | 'reglages';
 type Op = { table: Table; id: string; row: Record<string, unknown> };
 type Profil = { nom: string; role: 'admin' | 'chef'; actif: boolean };
+export type Membre = { id: string; prenom: string; nom: string; role?: string };
 
 type Etat = {
   chantiers: Record<string, Chantier>;
   saisies: Record<string, Saisie>;
   catalogue: Record<string, Article>;
+  equipe: Record<string, Membre>;
   reglages: Reglages;
-  curseurs: Partial<Record<'chantiers' | 'saisies' | 'catalogue' | 'reglages', string>>;
+  curseurs: Partial<Record<'chantiers' | 'saisies' | 'catalogue' | 'costructor_equipe' | 'reglages', string>>;
   file: Op[];
   derniereSynchro?: string;
   profil?: Profil;
 };
 
 const CLE = 'etat-v1';
-const VIDE: Etat = { chantiers: {}, saisies: {}, catalogue: {}, reglages: REGLAGES_DEFAUT, curseurs: {}, file: [] };
+const VIDE: Etat = { chantiers: {}, saisies: {}, catalogue: {}, equipe: {}, reglages: REGLAGES_DEFAUT, curseurs: {}, file: [] };
 
 export const nouvelId = () => randomUUID();
 
@@ -52,6 +54,7 @@ type Ctx = {
   chantiers: Chantier[];
   saisies: Saisie[];
   catalogue: Article[];
+  equipe: Membre[];
   reglages: Reglages;
   enregistrerSaisie: (s: Saisie) => void;
   supprimerSaisie: (id: string) => void;
@@ -107,7 +110,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const recevoir = useCallback(async () => {
     const attente = new Set(ref.current.file.map(o => `${o.table}:${o.id}`));
-    const tirer = async (table: 'chantiers' | 'saisies' | 'catalogue') => {
+    const tirer = async (table: 'chantiers' | 'saisies' | 'catalogue' | 'costructor_equipe') => {
+      const cle = table === 'costructor_equipe' ? 'equipe' : table;
       for (;;) {
         let q = supabase.from(table).select('*').order('updated_at', { ascending: true }).limit(1000);
         const c = ref.current.curseurs[table];
@@ -116,13 +120,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         if (error) throw error;
         if (!data?.length) return;
         maj(e => {
-          const coll: Record<string, any> = { ...(e as any)[table] };
+          const coll: Record<string, any> = { ...(e as any)[cle] };
           for (const r of data) {
             if (attente.has(`${table}:${r.id}`)) continue;
             if (r.supprime) { delete coll[r.id]; continue; }
             coll[r.id] = table === 'saisies' ? depuisLigneSaisie(r) : r;
           }
-          return { ...e, [table]: coll, curseurs: { ...e.curseurs, [table]: data[data.length - 1].updated_at } };
+          return { ...e, [cle]: coll, curseurs: { ...e.curseurs, [table]: data[data.length - 1].updated_at } };
         });
         if (data.length < 1000) return;
       }
@@ -130,6 +134,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     await tirer('chantiers');
     await tirer('saisies');
     await tirer('catalogue');
+    await tirer('costructor_equipe');
     const { data: reg, error } = await supabase.from('reglages').select('*').eq('id', 1).maybeSingle();
     if (error) throw error;
     if (reg && !attente.has('reglages:1')) maj(e => ({ ...e, reglages: { ...REGLAGES_DEFAUT, ...reg.data } }));
@@ -214,6 +219,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       (a.statut === 'terminé' ? 1 : 0) - (b.statut === 'terminé' ? 1 : 0) || a.nom.localeCompare(b.nom)),
     saisies: Object.values(etat.saisies),
     catalogue: Object.values(etat.catalogue),
+    equipe: Object.values(etat.equipe ?? {}).filter(m => m.role !== 'accountant').sort((a, b) => `${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`)),
     reglages: etat.reglages,
     enregistrerSaisie, supprimerSaisie, enregistrerChantier, supprimerChantier, enregistrerReglages,
     synchroniser, deconnexion,

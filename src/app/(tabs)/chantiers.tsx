@@ -87,6 +87,9 @@ export default function Chantiers() {
               <Text style={{ fontSize: 17, fontWeight: '700' }}>{c.nom} <Text style={{ fontSize: 13, color: c.statut === 'terminé' ? C.mute : C.acc }}>{c.statut}</Text></Text>
               <Note>{[c.client, c.adresse, c.ville].filter(Boolean).join(' · ') || '—'}</Note>
               <Note>{c.km != null ? `${zoneLabel(zoneOf(c.km))} · ${fmtNum(c.km, 1)} km · ` : ''}{l.length} saisie{l.length > 1 ? 's' : ''} · {fmtEuro(total)} HT</Note>
+              <Text style={{ fontSize: 13, color: c.costructor_id ? C.mute : C.acc }}>
+                {c.costructor_id ? '✓ Relié à Costructor' : c.statut === 'en cours' ? 'Sera créé dans Costructor cette nuit' : 'Non relié à Costructor'}
+              </Text>
               <Ligne style={{ justifyContent: 'flex-end' }}>
                 <Bouton petit titre="Ouvrir" onPress={() => { setCur(c.id); router.navigate('/'); }} />
                 <Bouton petit titre="Modifier" onPress={() => modifier(c)} />

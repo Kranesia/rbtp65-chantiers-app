@@ -14,6 +14,7 @@ export type Chantier = {
   lat?: number | null;
   lon?: number | null;
   statut: 'en cours' | 'terminé';
+  costructor_id?: string | null; // chantier Costructor relié (posé par la synchro de nuit)
   updated_at?: string;
   supprime?: boolean;
 };
@@ -28,6 +29,7 @@ export type Saisie = {
   // heures
   statut?: 'Salarié' | 'Intérimaire'; salarie?: string; agence?: string; coef?: number;
   debut?: string; fin?: string; pause?: number; heures?: number; tache?: string; taux?: number;
+  costructor_user?: string; // salarié Costructor (usr_…) pour l'envoi des pointages
   panier?: boolean; zone?: string | null; km?: number | null; panierMt?: number; trajetMt?: number; transportMt?: number;
   // location
   materiel?: string; loueur?: string; duree?: number; lunite?: string; transport?: number; chauffeur?: boolean;

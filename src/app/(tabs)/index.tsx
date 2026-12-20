@@ -23,10 +23,12 @@ const vierge = (t: TypeSaisie): Form => ({
   ...(t === 'mo' ? { statut: 'Salarié', debut: '07:30', fin: '16:30', pause: '1', heures: '8', panier: true } : {}),
   ...(t === 'loc' ? { lunite: 'jour' } : {}),
 });
+const AUTRE = '__autre';
+const nomMembre = (m: { prenom: string; nom: string }) => `${m.prenom} ${m.nom}`.trim();
 const str = (v: unknown) => (v == null ? '' : typeof v === 'number' ? String(v).replace('.', ',') : String(v));
 
 export default function Saisir() {
-  const { saisies, chantiers, catalogue, reglages, enregistrerSaisie } = useData();
+  const { saisies, chantiers, catalogue, equipe, reglages, enregistrerSaisie } = useData();
   const { cur } = useSelection();
   const { edit } = useLocalSearchParams<{ edit?: string }>();
   const [type, setType] = useState<TypeSaisie>('mat');
@@ -82,6 +84,7 @@ export default function Saisir() {
     for (const [k, v] of Object.entries(f)) o[k] = typeof v === 'boolean' ? v : nums.includes(k) ? (v === '' ? undefined : num(v)) : v;
     if (type === 'mo') {
       if (!interim) { delete o.agence; delete o.coef; }
+      if (interim || !o.costructor_user || o.costructor_user === AUTRE) delete o.costructor_user;
       const ancien = editId ? saisies.find(x => x.id === editId) : undefined;
       if (ancien && ancien.zone !== undefined) Object.assign(o, { zone: ancien.zone, km: ancien.km, panierMt: ancien.panierMt, trajetMt: ancien.trajetMt, transportMt: ancien.transportMt });
       else {
@@ -150,9 +153,23 @@ export default function Saisir() {
         {type === 'mo' && <>
           <Ligne>
             <Choix label="Statut" value={String(f.statut)} options={[{ value: 'Salarié', label: 'Salarié' }, { value: 'Intérimaire', label: 'Intérimaire' }]} onChange={v => set('statut', v)} />
+            {!interim && equipe.length > 0 && (
+              <Choix label="Salarié" value={String(f.costructor_user || (f.salarie ? AUTRE : ''))} recherche placeholder="Choisir dans l'équipe"
+                options={[...equipe.map(m => ({ value: m.id, label: nomMembre(m) })), { value: AUTRE, label: 'Autre (non envoyé dans Costructor)' }]}
+                onChange={v => {
+                  if (v === AUTRE) { setF(p => ({ ...p, costructor_user: AUTRE, salarie: '' })); return; }
+                  const nom = nomMembre(equipe.find(m => m.id === v)!);
+                  const p = derniere('salarie', nom);
+                  setF(x => ({ ...x, costructor_user: v, salarie: nom, taux: x.taux || str(p?.taux) }));
+                }} />
+            )}
+            {(interim || equipe.length === 0 || f.costructor_user === AUTRE || (!f.costructor_user && f.salarie)) && (
             <ChampSuggere label="Nom" requis value={String(f.salarie ?? '')} onChangeText={v => set('salarie', v)} suggestions={suggestions('salarie')}
               onBlur={() => { const p = derniere('salarie', String(f.salarie ?? '')); if (p) setF(x => ({ ...x, taux: x.taux || str(p.taux), statut: p.statut ?? x.statut, agence: x.agence || str(p.agence), coef: x.coef || str(p.coef) })); }} />
+            )}
           </Ligne>
+          {!interim && f.costructor_user && f.costructor_user !== AUTRE ? <Note>Heures envoyées dans Costructor la nuit suivante (pointage à valider).</Note> : null}
+          {interim ? <Note>Intérim : heures et coût envoyés la nuit sur le chantier Costructor (heures manuelles).</Note> : null}
           {interim && <Ligne>
             <ChampSuggere label="Agence d'intérim" value={String(f.agence ?? '')} onChangeText={v => set('agence', v)}
               suggestions={[...reglages.agences.map(a => a.nom), ...suggestions('agence')]}

@@ -1,0 +1,216 @@
+// Liaison application Chantiers → Costructor (chantiers, feuilles d'heures, intérim).
+// Ce script ne parle pas à Costructor : il prépare les appels à faire avec les outils Costructor
+// (une session Claude les exécute), puis enregistre les identifiants obtenus dans Supabase.
+//
+//   node scripts/costructor.mjs equipe <fichier>          équipe Costructor : une ligne « usr_id | prénom | nom | email | rôle »
+//   node scripts/costructor.mjs plan                       liste des appels à faire (JSON), dans l'ordre
+//   node scripts/costructor.mjs lier <chantier_id> <pj_id> chantier de l'application relié au chantier Costructor
+//   node scripts/costructor.mjs pointes <saisie_id> '<{"travail1":"tse_…",…}>'   pointages créés ou mis à jour
+//   node scripts/costructor.mjs signale <saisie_id>        anciens pointages marqués « à supprimer » dans Costructor
+//   node scripts/costructor.mjs interim <chantier_id>      heures d'intérim envoyées sur le chantier
+//   node scripts/costructor.mjs bilan                      résumé de l'état des envois
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { sql, q } from './_supabase-admin.mjs';
+
+// Seules les saisies créées à partir de cette date sont envoyées (les essais d'avant restent dans l'application).
+export const DEBUT = process.env.COSTRUCTOR_DEBUT || '2026-12-21T00:00:00+01:00';
+export const PREFIXE_INTERIM = '[App] ';
+const NOTE_A_SUPPRIMER = '⚠ À SUPPRIMER : saisie modifiée ou supprimée dans l\'application Chantiers';
+
+const empreinte = (v) => createHash('sha1').update(JSON.stringify(v)).digest('hex').slice(0, 16);
+const minutes = (h) => { const [a, b] = String(h ?? '').split(':').map(Number); return isNaN(a) ? NaN : a * 60 + (b || 0); };
+const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const num = (v) => { const n = Number(String(v ?? '').replace(',', '.')); return isNaN(n) ? 0 : n; };
+const lundi = (ymd) => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
+const jjmm = (ymd) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
+
+// Zone Costructor d'après la distance chantier (km à vol d'oiseau depuis le dépôt).
+export function zoneCostructor(km) {
+  if (km == null || isNaN(km) || km < 0) return null;
+  if (km <= 5) return 'z1a';
+  if (km <= 10) return 'z1b';
+  const z = Math.ceil(km / 10);
+  return z <= 10 ? `z${z}` : null;
+}
+
+// Pointages Costructor voulus pour une feuille d'heures de salarié. La pause est placée à 12 h.
+export function pointagesVoulus(s, chantier) {
+  const debut = minutes(s.debut), fin = minutes(s.fin);
+  if (isNaN(debut) || isNaN(fin) || fin <= debut) return null;
+  const pause = Math.round(num(s.pause) * 60);
+  const midi = 12 * 60;
+  const commun = { day: s.date, type: 'work', projectId: chantier.costructor_id, notes: `App Chantiers${s.tache ? ' – ' + s.tache : ''}` };
+  const res = {};
+  if (pause > 0 && debut < midi && fin > midi + pause) {
+    res.travail1 = { ...commun, startTime: hhmm(debut), endTime: hhmm(midi), packedLunch: Boolean(s.panier) };
+    res.travail2 = { ...commun, startTime: hhmm(midi + pause), endTime: hhmm(fin), packedLunch: false };
+  } else {
+    res.travail1 = { ...commun, startTime: hhmm(debut), endTime: hhmm(Math.max(debut + 1, fin - pause)), packedLunch: Boolean(s.panier) };
+  }
+  const zone = zoneCostructor(s.km ?? chantier.km);
+  if (zone) res.deplacement = { day: s.date, type: 'travel', zone, projectId: chantier.costructor_id, notes: 'App Chantiers – déplacement' };
+  return res;
+}
+
+// Coût complet d'un intérimaire (comme l'application) : heures × brut × coef + panier + trajet + transport.
+export function coutInterim(s) {
+  const h = num(s.heures);
+  return h * num(s.taux) * (num(s.coef) || 1) + (s.panier ? num(s.panierMt) : 0) + num(s.trajetMt) + num(s.transportMt);
+}
+
+function charger() {
+  const chantiers = sql(`select id, nom, client, ville, km::float8 as km, statut, supprime, costructor_id,
+    created_at::date::text as cree, created_at >= ${q(DEBUT)} as recent from public.chantiers`);
+  const saisies = sql(`select id, chantier_id, date::text as date, data, supprime, created_at from public.saisies
+    where type = 'mo' and created_at >= ${q(DEBUT)}`).map((r) => ({ ...r.data, id: r.id, chantier_id: r.chantier_id, date: r.date, supprime: r.supprime }));
+  const envois = new Map(sql(`select * from public.costructor_envois`).map((r) => [r.saisie_id, r]));
+  return { chantiers: new Map(chantiers.map((c) => [c.id, c])), chantiersListe: chantiers, saisies, envois };
+}
+
+function lignesInterim({ chantiers, saisies, envois }) {
+  const parChantier = new Map();
+  for (const s of saisies) {
+    if (s.statut !== 'Intérimaire' || s.supprime) continue;
+    const c = chantiers.get(s.chantier_id);
+    if (!c || c.supprime) continue;
+    if (!parChantier.has(c.id)) parChantier.set(c.id, []);
+    const h = num(s.heures);
+    if (h > 0) parChantier.get(c.id).push({
+      name: `${PREFIXE_INTERIM}Intérim${s.agence ? ' ' + s.agence : ''} – ${s.salarie ?? ''} – ${jjmm(s.date)}`,
+      hours: Math.round(h * 100) / 100, buyPrice: Math.round((coutInterim(s) / h) * 100) / 100,
+    });
+  }
+  // Chantiers qui avaient des lignes d'intérim mais n'en ont plus : les vider.
+  for (const e of envois.values()) if (e.genre === 'interim' && !parChantier.has(e.chantier_id)) parChantier.set(e.chantier_id, []);
+  for (const l of parChantier.values()) l.sort((a, b) => a.name.localeCompare(b.name));
+  return parChantier;
+}
+
+function plan() {
+  const { chantiers, chantiersListe, saisies, envois } = charger();
+  const appels = [];
+  const avertissements = [];
+
+  // 1. Chantiers à créer (ou à relier) dans Costructor.
+  for (const c of chantiersListe) {
+    if (c.supprime || c.costructor_id || c.statut !== 'en cours') continue;
+    appels.push({
+      etape: 'chantier', chantier_id: c.id,
+      consigne: `Chercher un chantier Costructor actif nommé exactement « ${c.nom} » (project_list, search). S'il existe, le relier ; sinon le créer avec project_create. Puis : node scripts/costructor.mjs lier ${c.id} <pj_…>`,
+      project_create: { name: c.nom, startAt: c.cree, notes: `Créé depuis l'application Chantiers RBTP65${c.client ? ' – client : ' + c.client : ''}${c.ville ? ' – ' + c.ville : ''}` },
+    });
+  }
+  if (appels.length) return { appels, avertissements, suite: 'Après avoir relié les chantiers, relancer : node scripts/costructor.mjs plan' };
+
+  // 2. Pointages des salariés.
+  for (const s of saisies) {
+    if (s.statut === 'Intérimaire') continue;
+    const e = envois.get(s.id);
+    const c = chantiers.get(s.chantier_id);
+    if (s.supprime || !c || c.supprime) {
+      const ids = Object.values(e?.pointages ?? {});
+      if (ids.length) appels.push({
+        etape: 'signaler', saisie_id: s.id,
+        consigne: `Saisie supprimée dans l'application : pour chaque pointage, timesheet_entry_update { id, notes: "${NOTE_A_SUPPRIMER}" } (ne pas supprimer). Puis : node scripts/costructor.mjs signale ${s.id}`,
+        pointages: ids,
+      });
+      continue;
+    }
+    if (!s.costructor_user) { if (!e) avertissements.push(`${s.salarie ?? '?'} le ${jjmm(s.date)} : salarié absent de Costructor, heures non envoyées.`); continue; }
+    if (!c.costructor_id) { avertissements.push(`${c.nom} : chantier pas encore relié à Costructor.`); continue; }
+    const voulus = pointagesVoulus(s, c);
+    if (!voulus) { avertissements.push(`${s.salarie} le ${jjmm(s.date)} : horaires invalides, non envoyés.`); continue; }
+    const emp = empreinte({ voulus, u: s.costructor_user });
+    if (e?.empreinte === emp) continue;
+    const memeSemaine = e && e.semaine && String(e.semaine).slice(0, 10) === lundi(s.date);
+    const existants = memeSemaine ? e.pointages ?? {} : {};
+    const operations = [];
+    for (const [cle, v] of Object.entries(voulus)) {
+      if (existants[cle]) operations.push({ cle, outil: 'timesheet_entry_update', arguments: { id: existants[cle], ...v } });
+      else operations.push({ cle, outil: 'timesheet_entry_create', arguments: { userId: s.costructor_user, ...v } });
+    }
+    const anciens = Object.entries(e?.pointages ?? {}).filter(([cle, id]) => !(memeSemaine && voulus[cle] && existants[cle] === id)).map(([, id]) => id);
+    for (const id of anciens) operations.push({ cle: null, outil: 'timesheet_entry_update', arguments: { id, notes: NOTE_A_SUPPRIMER } });
+    appels.push({
+      etape: 'pointage', saisie_id: s.id, salarie: s.salarie, date: s.date,
+      consigne: `Faire ces appels dans l'ordre (contractVersion 2). Puis : node scripts/costructor.mjs pointes ${s.id} '{"<cle>":"<id tse_ obtenu>",…}' avec chaque cle non nulle.`,
+      operations,
+    });
+  }
+
+  // 3. Intérimaires : heures manuelles du chantier (workingTime), une ligne par saisie.
+  for (const [cid, lignes] of lignesInterim({ chantiers, saisies, envois })) {
+    const c = chantiers.get(cid);
+    if (!c?.costructor_id) { if (lignes.length) avertissements.push(`${c?.nom ?? cid} : chantier pas encore relié, intérim non envoyé.`); continue; }
+    if (envois.get('interim:' + cid)?.empreinte === empreinte(lignes)) continue;
+    appels.push({
+      etape: 'interim', chantier_id: cid, projectId: c.costructor_id,
+      consigne: `project_get ${c.costructor_id} ; garder les lignes workingTime dont le nom ne commence PAS par "${PREFIXE_INTERIM}" ; project_update { id, workingTime: [lignes gardées…, puis les lignes ci-dessous] }. Puis : node scripts/costructor.mjs interim ${cid}`,
+      lignes,
+    });
+  }
+  return { appels, avertissements };
+}
+
+const direct = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+const [cmd, ...args] = direct ? process.argv.slice(2) : ['__module'];
+if (cmd === '__module') {
+  // importé (tests) : rien à exécuter
+} else if (cmd === 'plan') {
+  console.log(JSON.stringify(plan(), null, 2));
+} else if (cmd === 'equipe') {
+  const lignes = readFileSync(args[0], 'utf8').split('\n').filter((l) => l.trim());
+  const membres = lignes.map((l) => { const [id, prenom, nom, email, role] = l.split('|').map((x) => x.trim()); return { id, prenom, nom, email, role }; })
+    .filter((m) => /^usr_/.test(m.id));
+  if (!membres.length) throw new Error('Aucun salarié lu.');
+  sql(`insert into public.costructor_equipe (id, prenom, nom, email, role, supprime) values ${membres.map((m) =>
+    `(${[m.id, m.prenom, m.nom, m.email || null, m.role].map(q).join(',')}, false)`).join(',')}
+    on conflict (id) do update set prenom = excluded.prenom, nom = excluded.nom, email = excluded.email, role = excluded.role, supprime = false`);
+  sql(`update public.costructor_equipe set supprime = true where supprime = false and id not in (${membres.map((m) => q(m.id)).join(',')})`);
+  console.log(`Équipe Costructor : ${membres.length} personnes.`);
+} else if (cmd === 'lier') {
+  const [cid, pj] = args;
+  if (!/^pj_/.test(pj ?? '')) throw new Error('Identifiant de chantier Costructor attendu (pj_…).');
+  sql(`update public.chantiers set costructor_id = ${q(pj)} where id = ${q(cid)}`);
+  console.log(`Chantier ${cid} relié à ${pj}.`);
+} else if (cmd === 'pointes') {
+  const [sid, json] = args;
+  const ids = JSON.parse(json);
+  if (!Object.values(ids).every((v) => /^tse_/.test(v))) throw new Error('Identifiants tse_… attendus.');
+  const { saisies, chantiers, envois } = charger();
+  const s = saisies.find((x) => x.id === sid);
+  if (!s) throw new Error('Saisie introuvable.');
+  const voulus = pointagesVoulus(s, chantiers.get(s.chantier_id));
+  const avant = envois.get(sid);
+  const anciens = Object.values(avant?.pointages ?? {}).filter((id) => !Object.values(ids).includes(id));
+  const aSupprimer = [...new Set([...(avant?.a_supprimer ?? []), ...anciens])];
+  sql(`insert into public.costructor_envois (saisie_id, chantier_id, genre, empreinte, semaine, pointages, a_supprimer, message)
+    values (${q(sid)}, ${q(s.chantier_id)}, 'pointage', ${q(empreinte({ voulus, u: s.costructor_user }))}, ${q(lundi(s.date))},
+    ${q(JSON.stringify(ids))}::jsonb, ${q(JSON.stringify(aSupprimer))}::jsonb, null)
+    on conflict (saisie_id) do update set chantier_id = excluded.chantier_id, empreinte = excluded.empreinte, semaine = excluded.semaine,
+    pointages = excluded.pointages, a_supprimer = excluded.a_supprimer, message = null`);
+  console.log(`Pointages enregistrés pour ${s.salarie} le ${jjmm(s.date)}.`);
+} else if (cmd === 'signale') {
+  const [sid] = args;
+  sql(`update public.costructor_envois set a_supprimer = a_supprimer || pointages, pointages = '{}'::jsonb, empreinte = 'supprimee' where saisie_id = ${q(sid)}`);
+  console.log('Pointages signalés à supprimer.');
+} else if (cmd === 'interim') {
+  const [cid] = args;
+  const lignes = lignesInterim(charger()).get(cid);
+  if (!lignes) { console.log('Aucune ligne d\'intérim pour ce chantier.'); process.exit(0); }
+  sql(`insert into public.costructor_envois (saisie_id, chantier_id, genre, empreinte, pointages)
+    values (${q('interim:' + cid)}, ${q(cid)}, 'interim', ${q(empreinte(lignes))}, ${q(JSON.stringify({ lignes: lignes.length }))}::jsonb)
+    on conflict (saisie_id) do update set empreinte = excluded.empreinte, pointages = excluded.pointages`);
+  console.log(`Intérim enregistré : ${lignes.length} ligne(s).`);
+} else if (cmd === 'bilan') {
+  const r = sql(`select count(*) filter (where genre = 'pointage' and empreinte <> 'supprimee') as pointes,
+    coalesce(sum(jsonb_array_length(a_supprimer)), 0) as a_supprimer from public.costructor_envois`)[0];
+  const liste = sql(`select e.a_supprimer, s.data->>'salarie' as salarie, s.date::text as date from public.costructor_envois e
+    left join public.saisies s on s.id = e.saisie_id where jsonb_array_length(e.a_supprimer) > 0`);
+  console.log(`Feuilles d'heures envoyées : ${r.pointes}. Pointages à supprimer à la main dans Costructor : ${r.a_supprimer}.`);
+  for (const l of liste) console.log(`  - ${l.salarie ?? '?'} le ${l.date ? jjmm(l.date) : '?'} : ${l.a_supprimer.join(', ')}`);
+} else {
+  console.log('Commandes : equipe, plan, lier, pointes, signale, interim, bilan');
+}
