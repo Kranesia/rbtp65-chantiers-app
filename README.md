@@ -169,3 +169,11 @@ Commandes : `node scripts/costructor.mjs plan` (ce qui reste à envoyer), `node 
 Page publique : https://kranesia.github.io/rbtp65-chantiers-app/confidentialite.html (fichier `public/confidentialite.html`),
 accessible depuis l'écran de connexion et Réglages. À indiquer dans App Store Connect et Google Play Console.
 Mettre à jour la date et le contenu si l'application traite de nouvelles données ou change de prestataire.
+
+## Bons de commande (onglet « Commandes »)
+
+- Création d'un bon par chantier : fournisseur (liste des fournisseurs Costructor mise à jour chaque nuit, ou saisie libre), livraison (sur chantier, enlèvement, autre adresse, date souhaitée, contact), articles du catalogue ou lignes libres, remarques.
+- **PDF** au format du bon de commande Costructor (logo, mentions légales, tableau, totaux HT/TVA/TTC, cadre « Bon pour accord ») : bouton « PDF : envoyer par e-mail ou SMS » → menu de partage du téléphone (Mail, Messages, WhatsApp…) ; sur ordinateur, le PDF est téléchargé.
+- Numérotation propre à l'application : `BCA<année>-<initiales><rang>` (ex. BCA2026-BR001), distincte des numéros Costructor (BCF…).
+- Statuts : brouillon → envoyée → livrée (ajoute les articles aux saisies matériaux/locations du chantier) ou annulée.
+- Les bons ne sont pas envoyés dans Costructor (ils ne comptent pas dans sa rentabilité). Mentions légales : `src/lib/entreprise.ts` ; mise en page : `src/lib/commande.ts`.

@@ -9,8 +9,11 @@
 //   node scripts/costructor.mjs signale <saisie_id>        anciens pointages marqués « à supprimer » dans Costructor
 //   node scripts/costructor.mjs interim <chantier_id>      heures d'intérim envoyées sur le chantier
 //   node scripts/costructor.mjs bilan                      résumé de l'état des envois
+//   node scripts/costructor.mjs fournisseurs --auto        fournisseurs lus dans les résultats contact_list enregistrés (12 dernières heures)
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { homedir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { sql, q } from './_supabase-admin.mjs';
 
@@ -204,6 +207,42 @@ if (cmd === '__module') {
     values (${q('interim:' + cid)}, ${q(cid)}, 'interim', ${q(empreinte(lignes))}, ${q(JSON.stringify({ lignes: lignes.length }))}::jsonb)
     on conflict (saisie_id) do update set empreinte = excluded.empreinte, pointages = excluded.pointages`);
   console.log(`Intérim enregistré : ${lignes.length} ligne(s).`);
+} else if (cmd === 'fournisseurs') {
+  const fichiers = args.filter((a) => !a.startsWith('--'));
+  if (args.includes('--auto')) {
+    const parcourir = (d, n) => {
+      if (n > 4 || !existsSync(d)) return;
+      for (const f of readdirSync(d)) {
+        const c = join(d, f); const st = statSync(c);
+        if (st.isDirectory()) parcourir(c, n + 1);
+        else if (/tool-results/.test(d) && Date.now() - st.mtimeMs < 12 * 3600e3) fichiers.push(c);
+      }
+    };
+    parcourir(join(homedir(), '.claude', 'projects'), 0);
+  }
+  const vus = new Map();
+  for (const f of fichiers) {
+    let j; try { j = JSON.parse(readFileSync(f, 'utf8')); } catch { continue; }
+    const data = (j.payload ?? j).data;
+    if (!Array.isArray(data) || !String(data[0]?.id ?? '').startsWith('cnt_')) continue;
+    for (const c of data) {
+      if (c.type !== 'supplier') continue;
+      const a = c.address ?? c.addresses?.[0]?.address ?? {};
+      vus.set(c.id, {
+        id: c.id, nom: (c.companyName || c.fullName || '').trim(),
+        email: [c.email, c.primaryPerson?.email, c.emails?.[0]?.email].find((e) => typeof e === 'string' && e.includes('@')) ?? null,
+        telephone: c.phone || c.primaryPerson?.phone || c.phones?.[0]?.phone || null,
+        rue: a.street || null, complement: a.complement || null, cp: a.postal_code || null, ville: a.city || null, siret: c.taxId || null,
+      });
+    }
+  }
+  const liste = [...vus.values()].filter((f) => f.nom);
+  if (!liste.length) { console.log('Aucun fournisseur lu.'); process.exit(0); }
+  sql(`insert into public.costructor_fournisseurs (id, nom, email, telephone, rue, complement, cp, ville, siret, supprime) values ${
+    liste.map((f) => `(${[f.id, f.nom, f.email, f.telephone, f.rue, f.complement, f.cp, f.ville, f.siret].map(q).join(',')}, false)`).join(',')}
+    on conflict (id) do update set nom = excluded.nom, email = excluded.email, telephone = excluded.telephone, rue = excluded.rue,
+    complement = excluded.complement, cp = excluded.cp, ville = excluded.ville, siret = excluded.siret, supprime = false`);
+  console.log(`Fournisseurs Costructor : ${liste.length} enregistrés.`);
 } else if (cmd === 'bilan') {
   const r = sql(`select count(*) filter (where genre = 'pointage' and empreinte <> 'supprimee') as pointes,
     coalesce(sum(jsonb_array_length(a_supprimer)), 0) as a_supprimer from public.costructor_envois`)[0];

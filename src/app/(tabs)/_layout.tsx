@@ -19,6 +19,7 @@ export default function Onglets() {
       tabBarActiveTintColor: C.acc, tabBarInactiveTintColor: '#a7a097',
     }}>
       <Tabs.Screen name="index" options={{ title: 'Saisir', tabBarIcon: icone('add-circle-outline') }} />
+      <Tabs.Screen name="commandes" options={{ title: 'Commandes', headerTitle: 'Bons de commande', tabBarIcon: icone('document-text-outline') }} />
       <Tabs.Screen name="journal" options={{ title: 'Journal', tabBarIcon: icone('list-outline') }} />
       <Tabs.Screen name="recap" options={{ title: 'Récap', headerTitle: 'Récapitulatif', tabBarIcon: icone('stats-chart-outline') }} />
       <Tabs.Screen name="chantiers" options={{ title: 'Chantiers', tabBarIcon: icone('business-outline') }} />
