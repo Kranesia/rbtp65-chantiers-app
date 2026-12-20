@@ -32,7 +32,15 @@
       "expo-sqlite"
     ],
     "extra": {
-      "eas": {}
-    }
+      "eas": {
+        "projectId": "8be3efe4-58a5-497a-815a-df586d1b3669"
+      },
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      }
+    },
+    "owner": "rbtp65"
   }
 }
