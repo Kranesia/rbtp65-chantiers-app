@@ -41,6 +41,10 @@
         }
       }
     },
-    "owner": "rbtp65"
+    "owner": "rbtp65",
+    "updates": {
+      "url": "https://u.expo.dev/8be3efe4-58a5-497a-815a-df586d1b3669"
+    },
+    "runtimeVersion": "exposdk:58.0.0"
   }
 }

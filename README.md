@@ -70,6 +70,16 @@ npm test             # tests des règles de calcul
 
 Toutes les bibliothèques utilisées sont incluses dans Expo Go : aucun build n'est nécessaire pour tester.
 
+### Tester sur iPhone sans compte Apple (Expo Go)
+
+```bash
+npx eas-cli@latest update --branch preview --environment preview --platform ios --message "…"
+```
+
+Puis, sur l'iPhone : installer **Expo Go** (App Store), se connecter avec le compte Expo **rbtp65**, ouvrir l'onglet du projet « rbtp65-chantiers » et lancer la dernière mise à jour de la branche `preview`.
+`app.json` contient pour cela `"runtimeVersion": "exposdk:58.0.0"` : avant le premier build pour les stores, le remplacer par `{ "policy": "appVersion" }`.
+L'adresse et la clé publique Supabase sont enregistrées dans les variables d'environnement EAS du projet (preview, production, development).
+
 ## 4. Publier sur les stores
 
 ### Comptes à ouvrir
