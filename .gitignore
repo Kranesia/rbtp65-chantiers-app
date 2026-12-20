@@ -43,5 +43,5 @@ yarn-error.*
 # env
 .env
 .env.local
-data/
+/data/
 *.zip
