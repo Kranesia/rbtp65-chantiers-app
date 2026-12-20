@@ -139,7 +139,7 @@ L'application ne sert qu'à vos équipes. Apple refuse en général ce type d'ap
 
 Réglages → **Gérer les comptes** (responsable uniquement) : créer un compte avec mot de passe provisoire et envoyer les accès par SMS ou e-mail, changer le nom ou le rôle, donner un nouveau mot de passe, désactiver ou réactiver un accès. Chacun peut changer son propre mot de passe dans Réglages.
 
-Côté serveur : fonction Supabase `supabase/functions/comptes` (seule à utiliser la clé secrète) et migration `0003_comptes.sql`. Redéployer après modification :
+Côté serveur : fonction Supabase `supabase/functions/comptes` (seule à utiliser la clé secrète) et migrations `0003_comptes.sql` et `0004_droits_serveur.sql`. Redéployer après modification :
 
 ```bash
 npx supabase@latest functions deploy comptes --remote=pfxaslhjaxwyyzvsurmi --use-api --no-verify-jwt
