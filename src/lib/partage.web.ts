@@ -1,7 +1,7 @@
-// Partage d'un PDF depuis le site web installable : feuille de partage de l'iPhone (Mail, Messages…),
+// Partage d'un fichier depuis le site web installable : feuille de partage de l'iPhone (Mail, Messages…),
 // ou téléchargement du fichier sur un ordinateur.
-export async function partagerPdf(octets: Uint8Array, nom: string, message: string): Promise<'partage' | 'telecharge'> {
-  const fichier = new File([octets as BlobPart], nom, { type: 'application/pdf' });
+export async function partagerFichier(octets: Uint8Array, nom: string, type: string, message: string): Promise<'partage' | 'telecharge'> {
+  const fichier = new File([octets as BlobPart], nom, { type });
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
   if (nav.canShare?.({ files: [fichier] })) {
     try {
@@ -18,3 +18,5 @@ export async function partagerPdf(octets: Uint8Array, nom: string, message: stri
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   return 'telecharge';
 }
+
+export const partagerPdf = (octets: Uint8Array, nom: string, message: string) => partagerFichier(octets, nom, 'application/pdf', message);

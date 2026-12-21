@@ -51,6 +51,7 @@ function Barres({ groupes, couleur, texte }: { groupes: Groupe[]; couleur: strin
 export default function Recap() {
   const { saisies } = useData();
   const { cur } = useSelection();
+  const { profil } = useData();
   const [p, setP] = useState<Periode>('all');
   const l = useMemo(() => { const [a, b] = bornes(p); return saisies.filter(e => (!cur || e.chantier_id === cur) && e.date >= a && e.date <= b); }, [saisies, cur, p]);
   const parType = (t: Saisie['type']) => l.filter(e => e.type === t);
@@ -63,6 +64,7 @@ export default function Recap() {
     <Ecran>
       <EnTete />
       <Bouton titre="Relevé d'heures intérimaires (par semaine)" onPress={() => router.push('/releve')} />
+      {profil?.role === 'admin' ? <Bouton titre="Récap mensuel pour la paie" onPress={() => router.push('/paie')} /> : null}
       {cur ? <BudgetChantier chantierId={cur} /> : null}
       <Segments value={p} onChange={setP} options={[{ value: 'all', label: 'Tout' }, { value: 'week', label: 'Semaine' }, { value: 'month', label: 'Mois' }, { value: 'last', label: 'M-1' }]} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 1, backgroundColor: C.line, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: C.line }}>

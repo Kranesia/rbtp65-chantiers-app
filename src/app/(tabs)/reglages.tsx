@@ -69,6 +69,7 @@ export default function ReglagesEcran() {
   const [heure, setHeure] = useState('');
   const [zones, setZones] = useState<Record<string, { trajet: string; transport: string }>>({});
   const [agences, setAgences] = useState<{ nom: string; coef: string; email: string }[]>([]);
+  const [comptable, setComptable] = useState('');
   const [msg, setMsg] = useState<string>();
 
   useEffect(() => {
@@ -76,6 +77,7 @@ export default function ReglagesEcran() {
     setPanier(txt(reglages.panier)); setHeure(reglages.panierHeure);
     setZones(Object.fromEntries(ZONES.map(([z]) => [z, { trajet: txt(reglages.zones[z]?.trajet), transport: txt(reglages.zones[z]?.transport) }])));
     setAgences(reglages.agences.map(a => ({ nom: a.nom, coef: txt(a.coef), email: a.email ?? '' })));
+    setComptable(reglages.emailComptable ?? '');
   }, [reglages]);
 
   const bareme = () => {
@@ -91,6 +93,7 @@ export default function ReglagesEcran() {
       panier: num(panier), panierHeure: /^\d{1,2}:\d{2}$/.test(heure) ? heure : '14:00',
       zones: Object.fromEntries(Object.entries(zones).map(([z, m]) => [z, { trajet: num(m.trajet), transport: num(m.transport) }])),
       agences: agences.filter(a => a.nom.trim()).map(a => ({ nom: a.nom.trim(), coef: num(a.coef), ...(a.email.trim() ? { email: a.email.trim() } : {}) })),
+      ...(comptable.trim() ? { emailComptable: comptable.trim() } : {}),
     };
     enregistrerReglages(r);
     setMsg('Réglages enregistrés.');
@@ -132,6 +135,10 @@ export default function ReglagesEcran() {
           </Ligne>
         ))}
         <Bouton titre="Remplir avec le barème TP Occitanie 2026" onPress={bareme} />
+      </Carte>
+      <Carte>
+        <Titre>Paie</Titre>
+        <Champ label="E-mail du comptable (récap mensuel)" value={comptable} onChangeText={setComptable} clavier="email-address" sansMajuscule />
       </Carte>
       <Carte>
         <Titre>Agences d'intérim</Titre>

@@ -52,6 +52,7 @@ export type Reglages = {
   panierHeure: string;
   zones: Record<string, ZoneMontants>;
   agences: { nom: string; coef: number; email?: string }[];
+  emailComptable?: string;
 };
 
 // Zones des travaux publics, cercles concentriques à vol d'oiseau depuis le siège / dépôt.

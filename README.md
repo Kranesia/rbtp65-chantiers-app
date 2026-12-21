@@ -193,3 +193,10 @@ Un PDF par agence : chaque intérimaire jour par jour (chantier, début, fin, pa
 paniers, jours par zone, cadre de visa. Envoi par le menu de partage (Mail…). L'e-mail de chaque agence se renseigne dans Réglages → Agences d'intérim.
 Signatures : sur l'écran du relevé, « Faire signer » ouvre une zone de signature au doigt pour chaque intérimaire (table `signatures`, une par intérimaire, agence et semaine).
 Si les heures changent après signature, l'application demande de refaire signer. Le cadre de visa porte le cachet RBTP65 (`assets/cachet-entreprise.png`, intégré dans `src/lib/signature-entreprise.ts`).
+
+## Récap mensuel pour la paie
+
+Récap → « Récap mensuel pour la paie » (responsable uniquement). Par salarié (hors intérimaires) : jours travaillés, heures, heures supplémentaires
+par semaine civile (au-delà de 35 h : 25 % jusqu'à 43 h, 50 % au-delà), paniers (un par jour), jours par zone (zone la plus éloignée du jour),
+indemnités de trajet et de transport (montants figés à la saisie). Export PDF (A4 paysage, détail par semaine) et tableau Excel (CSV `;`).
+E-mail du comptable : Réglages → Paie.
