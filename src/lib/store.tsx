@@ -13,7 +13,7 @@ import { REGLAGES_DEFAUT, type Article, type Chantier, type Reglages, type Saisi
 import type { Commande, Fournisseur } from './commande';
 import type { Rapport } from './rapport';
 
-type Table = 'chantiers' | 'saisies' | 'reglages' | 'commandes' | 'rapports';
+type Table = 'chantiers' | 'saisies' | 'reglages' | 'commandes' | 'rapports' | 'signatures';
 type Op = { table: Table; id: string; row: Record<string, unknown> };
 type Profil = { nom: string; role: 'admin' | 'chef'; actif: boolean };
 export type Membre = { id: string; prenom: string; nom: string; role?: string };
@@ -26,6 +26,7 @@ type Etat = {
   commandes: Record<string, Commande>;
   rapports: Record<string, Rapport>;
   devis: Record<string, Devis>;
+  signatures: Record<string, Signature>;
   fournisseurs: Record<string, Fournisseur>;
   reglages: Reglages;
   curseurs: Partial<Record<TableLue | 'reglages', string>>;
@@ -35,7 +36,7 @@ type Etat = {
 };
 
 const CLE = 'etat-v1';
-const VIDE: Etat = { chantiers: {}, saisies: {}, catalogue: {}, equipe: {}, commandes: {}, rapports: {}, devis: {}, fournisseurs: {}, reglages: REGLAGES_DEFAUT, curseurs: {}, file: [] };
+const VIDE: Etat = { chantiers: {}, saisies: {}, catalogue: {}, equipe: {}, commandes: {}, rapports: {}, devis: {}, signatures: {}, fournisseurs: {}, reglages: REGLAGES_DEFAUT, curseurs: {}, file: [] };
 
 export const nouvelId = () => randomUUID();
 
@@ -54,10 +55,14 @@ const versLigneRapport = (r: Rapport) => {
   return { id, chantier_id, date, data, supprime: Boolean(supprime) };
 };
 const depuisLigneRapport = (r: any): Rapport => ({ photos: [], meteo: [], ...(r.data ?? {}), id: r.id, chantier_id: r.chantier_id, date: r.date, updated_at: r.updated_at, supprime: r.supprime });
+/** Signature tracée au doigt : chemin SVG dans un cadre largeur × hauteur. */
+export type Signature = { id: string; nom: string; agence: string; semaine: string; heures: number; chemin: string; largeur: number; hauteur: number; signe_le: string; updated_at?: string; supprime?: boolean };
+const versLigneSignature = (x: Signature) => { const { id, supprime, updated_at: _u, ...data } = x; return { id, data, supprime: Boolean(supprime) }; };
+const depuisLigneSignature = (r: any): Signature => ({ ...(r.data ?? {}), id: r.id, updated_at: r.updated_at, supprime: r.supprime });
 export type Devis = { id: string; numero: string; client?: string; objet?: string; montant_ht?: number; statut?: string; emis_le?: string; budget?: PosteBudget[] | null; budget_maj?: string };
 export type PosteBudget = { cle: string; nom: string; type: 'supply' | 'material' | 'workforce' | 'subcontract' | 'autre'; unite: string; qte: number; prix: number };
-type TableLue = 'chantiers' | 'saisies' | 'catalogue' | 'costructor_equipe' | 'commandes' | 'costructor_fournisseurs' | 'rapports' | 'costructor_devis';
-const CLES: Record<TableLue, keyof Etat> = { chantiers: 'chantiers', saisies: 'saisies', catalogue: 'catalogue', costructor_equipe: 'equipe', commandes: 'commandes', costructor_fournisseurs: 'fournisseurs', rapports: 'rapports', costructor_devis: 'devis' };
+type TableLue = 'chantiers' | 'saisies' | 'catalogue' | 'costructor_equipe' | 'commandes' | 'costructor_fournisseurs' | 'rapports' | 'costructor_devis' | 'signatures';
+const CLES: Record<TableLue, keyof Etat> = { chantiers: 'chantiers', saisies: 'saisies', catalogue: 'catalogue', costructor_equipe: 'equipe', commandes: 'commandes', costructor_fournisseurs: 'fournisseurs', rapports: 'rapports', costructor_devis: 'devis', signatures: 'signatures' };
 const versLigneChantier = (c: Chantier) => {
   const { updated_at: _u, ...row } = c;
   return { ...row, supprime: Boolean(c.supprime) };
@@ -79,6 +84,8 @@ type Ctx = {
   commandes: Commande[];
   rapports: Rapport[];
   devis: Devis[];
+  signatures: Record<string, Signature>;
+  enregistrerSignature: (x: Signature) => void;
   fournisseurs: Fournisseur[];
   enregistrerRapport: (r: Rapport) => void;
   supprimerRapport: (id: string) => void;
@@ -153,7 +160,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           for (const r of data) {
             if (attente.has(`${table}:${r.id}`)) continue;
             if (r.supprime) { delete coll[r.id]; continue; }
-            coll[r.id] = table === 'saisies' ? depuisLigneSaisie(r) : table === 'commandes' ? depuisLigneCommande(r) : table === 'rapports' ? depuisLigneRapport(r) : r;
+            coll[r.id] = table === 'saisies' ? depuisLigneSaisie(r) : table === 'commandes' ? depuisLigneCommande(r) : table === 'rapports' ? depuisLigneRapport(r) : table === 'signatures' ? depuisLigneSignature(r) : r;
           }
           return { ...e, [cle]: coll, curseurs: { ...e.curseurs, [table]: data[data.length - 1].updated_at } };
         });
@@ -168,6 +175,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     await tirer('costructor_fournisseurs');
     await tirer('rapports');
     await tirer('costructor_devis');
+    await tirer('signatures');
     const { data: reg, error } = await supabase.from('reglages').select('*').eq('id', 1).maybeSingle();
     if (error) throw error;
     if (reg && !attente.has('reglages:1')) maj(e => ({ ...e, reglages: { ...REGLAGES_DEFAUT, ...reg.data } }));
@@ -258,6 +266,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     enFile({ table: 'rapports', id, row: versLigneRapport({ ...r, supprime: true }) });
   }, [maj, enFile]);
 
+  const enregistrerSignature = useCallback((x: Signature) => {
+    maj(e => ({ ...e, signatures: { ...e.signatures, [x.id]: x } }));
+    enFile({ table: 'signatures', id: x.id, row: versLigneSignature(x) });
+  }, [maj, enFile]);
+
   const enregistrerReglages = useCallback((r: Reglages) => {
     maj(e => ({ ...e, reglages: r }));
     enFile({ table: 'reglages', id: '1', row: { id: 1, data: r } });
@@ -281,12 +294,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     rapports: Object.values(etat.rapports ?? {}).sort((a, b) => b.date.localeCompare(a.date)),
     devis: Object.values(etat.devis ?? {}).filter((d: any) => !d.supprime).sort((a, b) => (b.emis_le ?? '').localeCompare(a.emis_le ?? '')),
     enregistrerRapport, supprimerRapport,
+    signatures: etat.signatures ?? {}, enregistrerSignature,
     fournisseurs: Object.values(etat.fournisseurs ?? {}).filter((f: any) => !f.supprime).sort((a, b) => a.nom.localeCompare(b.nom)),
     reglages: etat.reglages,
     enregistrerCommande, supprimerCommande,
     enregistrerSaisie, supprimerSaisie, enregistrerChantier, supprimerChantier, enregistrerReglages,
     synchroniser, deconnexion,
-  }), [etat, pret, session, enLigne, synchro, erreur, enregistrerRapport, supprimerRapport, enregistrerCommande, supprimerCommande, enregistrerSaisie, supprimerSaisie, enregistrerChantier, supprimerChantier, enregistrerReglages, synchroniser, deconnexion]);
+  }), [etat, pret, session, enLigne, synchro, erreur, enregistrerSignature, enregistrerRapport, supprimerRapport, enregistrerCommande, supprimerCommande, enregistrerSaisie, supprimerSaisie, enregistrerChantier, supprimerChantier, enregistrerReglages, synchroniser, deconnexion]);
 
   return <DataContext.Provider value={valeur}>{children}</DataContext.Provider>;
 }

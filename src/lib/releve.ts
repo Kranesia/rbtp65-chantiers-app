@@ -4,6 +4,13 @@ import { ENTREPRISE } from './entreprise';
 import { LOGO_PNG_BASE64, LOGO_RATIO } from './logo';
 import { BLANC, couper, dateFr, ENCRE, FOND, GRIS, ORANGE, texte, TRAIT } from './commande';
 import type { Chantier, Saisie } from './calc';
+import { SIGNATAIRE_ENTREPRISE, SIGNATURE_ENTREPRISE_PNG } from './signature-entreprise';
+
+export type SignatureReleve = { chemin: string; largeur: number; hauteur: number; signe_le: string; heures: number };
+const normal = (v: string) => v.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+/** Clé d'une signature : une par intérimaire, par agence et par semaine. */
+export const cleSignature = (debut: string, agence: string, nom: string) => `${debut}|${normal(agence)}|${normal(nom)}`;
+const heureFr = (iso: string) => new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 const nb = (n: number) => (Math.round(n * 100) / 100).toString().replace('.', ',');
@@ -60,7 +67,7 @@ export function messageReleve(r: ReleveAgence) {
     `Cordialement,\n${ENTREPRISE.nom} – ${ENTREPRISE.telephone} – ${ENTREPRISE.email}`;
 }
 
-export async function genererPdfReleve(r: ReleveAgence): Promise<Uint8Array> {
+export async function genererPdfReleve(r: ReleveAgence, signatures: Record<string, SignatureReleve | undefined> = {}, signatureEntreprise: string | null = SIGNATURE_ENTREPRISE_PNG): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(`Relevé d'heures ${r.agence} – semaine ${numeroSemaine(r.debut)}`);
   doc.setAuthor(ENTREPRISE.nom);
@@ -104,7 +111,7 @@ export async function genererPdfReleve(r: ReleveAgence): Promise<Uint8Array> {
   };
 
   for (const it of r.interimaires) {
-    if (y - (40 + it.jours.length * 14) < BAS) { p = doc.addPage([W, H]); pages.push(p); y = H - 40; }
+    if (y - (110 + it.jours.length * 14) < BAS) { p = doc.addPage([W, H]); pages.push(p); y = H - 40; }
     ecrire(it.nom, M, y, { taille: 11, police: G });
     ecrire(`${nb(it.heures)} h`, W - M, y, { taille: 11, police: G, couleur: ORANGE, droite: true });
     y = entete(y - 18);
@@ -124,17 +131,38 @@ export async function genererPdfReleve(r: ReleveAgence): Promise<Uint8Array> {
     const sup = Math.max(0, it.heures - 35);
     const resume = [`Total ${nb(it.heures)} h`, sup ? `dont ${nb(sup)} h au-delà de 35 h` : '', `${it.paniers} panier${it.paniers > 1 ? 's' : ''}`, zones(it.zones)].filter(Boolean).join(' · ');
     ecrire(resume, W - M, y - 2, { droite: true, taille: 8.5, police: G });
-    y -= 26;
+    // Signature de l'intérimaire
+    const sig = signatures[cleSignature(r.debut, r.agence, it.nom)];
+    const bw = 170, bh = 52, bx = W - M - bw, by = y - 16 - bh;
+    p.drawRectangle({ x: bx, y: by, width: bw, height: bh, borderColor: TRAIT, borderWidth: 0.8 });
+    ecrire(`Signature de l'intérimaire (${it.nom})`, M, y - 26, { taille: 8, couleur: GRIS });
+    ecrire('Je certifie l\'exactitude des heures ci-dessus.', M, y - 38, { taille: 8, couleur: GRIS });
+    if (sig && Math.abs(sig.heures - it.heures) < 0.01) {
+      const e = Math.min((bw - 10) / sig.largeur, (bh - 6) / sig.hauteur);
+      p.drawSvgPath(sig.chemin, { x: bx + (bw - sig.largeur * e) / 2, y: by + bh - 3 - (bh - 6 - sig.hauteur * e) / 2, scale: e, borderColor: ENCRE, borderWidth: 1.6 / e });
+      ecrire(`Signé le ${heureFr(sig.signe_le)}`, M, y - 50, { taille: 8, couleur: GRIS });
+    } else {
+      ecrire(sig ? 'Heures modifiées après signature : à faire signer de nouveau.' : 'Non signé dans l\'application.', M, y - 50, { taille: 8, couleur: sig ? ORANGE : GRIS });
+    }
+    y -= 26 + bh + 14;
   }
 
   // Total et visa
-  if (y - 110 < BAS) { p = doc.addPage([W, H]); pages.push(p); y = H - 40; }
+  if (y - 140 < BAS) { p = doc.addPage([W, H]); pages.push(p); y = H - 40; }
   p.drawRectangle({ x: M, y: y - 22, width: W - 2 * M, height: 24, color: ORANGE });
   ecrire(`Total agence : ${r.interimaires.length} intérimaire${r.interimaires.length > 1 ? 's' : ''}`, M + 8, y - 14, { taille: 10.5, police: G, couleur: BLANC });
   ecrire(`${nb(r.heures)} h`, W - M - 8, y - 14, { taille: 10.5, police: G, couleur: BLANC, droite: true });
   y -= 40;
-  p.drawRectangle({ x: W - M - 230, y: y - 70, width: 230, height: 70, borderColor: TRAIT, borderWidth: 0.9 });
+  p.drawRectangle({ x: W - M - 230, y: y - 96, width: 230, height: 96, borderColor: TRAIT, borderWidth: 0.9 });
   ecrire('Visa de l\'entreprise utilisatrice (date, nom, signature)', W - M - 222, y - 13, { taille: 7.5, couleur: GRIS });
+  if (signatureEntreprise) {
+    try {
+      const img = await doc.embedPng(signatureEntreprise);
+      const e = Math.min(210 / img.width, 62 / img.height);
+      p.drawImage(img, { x: W - M - 115 - (img.width * e) / 2, y: y - 92, width: img.width * e, height: img.height * e });
+      ecrire(`${SIGNATAIRE_ENTREPRISE} – ${dateFr(new Date().toISOString().slice(0, 10))}`, W - M - 222, y - 24, { taille: 7.5 });
+    } catch { /* image illisible : cadre laissé vide */ }
+  }
   ecrire('Heures relevées sur l\'application de suivi de chantier RBTP65.', M, y - 13, { taille: 7.5, couleur: GRIS });
 
   pages.forEach((pg, i) => {

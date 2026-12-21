@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
-import { genererPdfReleve, numeroSemaine, relevesSemaine, semaine } from './releve';
+import { cleSignature, genererPdfReleve, numeroSemaine, relevesSemaine, semaine } from './releve';
 import type { Chantier, Saisie } from './calc';
 
 const ch: Chantier[] = [{ id: 'a', nom: 'Lotissement Les Pins', statut: 'en cours' }, { id: 'b', nom: 'Citystade Boô-Silhen', statut: 'en cours' }];
@@ -29,7 +29,8 @@ describe('relevé hebdomadaire intérim', () => {
     expect(crit.interimaires[0].jours.map(j => j.chantier)).toContain('Citystade Boô-Silhen');
   });
   it('génère le PDF', async () => {
-    const pdf = await genererPdfReleve(r[1]);
+    const sig = { chemin: 'M10 40 L30 10 L50 45 L70 12 L90 40 M20 30 L85 28', largeur: 100, hauteur: 50, signe_le: '2026-12-26T16:40:00Z', heures: 43 };
+    const pdf = await genererPdfReleve(r[1], { [cleSignature(r[1].debut, 'CRIT INTERIM', 'Jean Martin')]: sig });
     expect(new TextDecoder().decode(pdf.slice(0, 5))).toBe('%PDF-');
     if (process.env.PDF_DOSSIER) writeFileSync(`${process.env.PDF_DOSSIER}/releve.pdf`, pdf);
   });

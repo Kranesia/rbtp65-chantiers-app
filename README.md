@@ -191,3 +191,5 @@ Mettre à jour la date et le contenu si l'application traite de nouvelles donné
 Récap → « Relevé d'heures intérimaires (par semaine) » : semaine dernière par défaut (ou cette semaine, ou n'importe quelle semaine).
 Un PDF par agence : chaque intérimaire jour par jour (chantier, début, fin, pause, heures, panier, zone), total de la semaine, heures au-delà de 35 h,
 paniers, jours par zone, cadre de visa. Envoi par le menu de partage (Mail…). L'e-mail de chaque agence se renseigne dans Réglages → Agences d'intérim.
+Signatures : sur l'écran du relevé, « Faire signer » ouvre une zone de signature au doigt pour chaque intérimaire (table `signatures`, une par intérimaire, agence et semaine).
+Si les heures changent après signature, l'application demande de refaire signer. Le cadre de visa porte le cachet RBTP65 (`assets/cachet-entreprise.png`, intégré dans `src/lib/signature-entreprise.ts`).
