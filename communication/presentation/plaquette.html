@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Application de suivi de chantier RBTP65</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box;margin:0}
+html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font:9.8pt/1.38 Inter,sans-serif;color:#2b2b2b;background:#fff}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.08}
+h1{font-size:23pt;font-weight:800}h2{font-size:15pt;font-weight:800;margin-bottom:2.5mm}h3{font-size:11.5pt;font-weight:600;margin-bottom:1.5mm}
+.page{width:210mm;height:297mm;overflow:hidden;position:relative;break-after:page;display:flex;flex-direction:column}
+.page:last-child{break-after:auto}
+.top{display:flex;justify-content:space-between;align-items:center;padding:4mm 14mm 3mm;border-bottom:1.4mm solid #f08700}
+.top img{height:12mm}.top span{color:#6a645d;font-size:9pt}
+.sec{padding:5mm 14mm}
+.hero{background:#2b2b2b;color:#f4f2ef;display:grid;grid-template-columns:1.3fr .7fr;gap:8mm;align-items:center;padding:6.5mm 14mm}
+.lead{color:#f08700;font-family:Archivo,sans-serif;font-weight:600;font-size:11pt;margin-bottom:3mm}
+.hero p{color:#d6d0c8;font-size:10pt;margin-top:3mm}
+.ch{display:flex;gap:6mm;margin-top:5mm;flex-wrap:wrap}.ch div{border-left:.8mm solid #f08700;padding-left:3mm}
+.ch b{display:block;font-family:Archivo,sans-serif;font-size:13pt;color:#fff}.ch span{font-size:8.5pt;color:#c9c2b9}
+.tels{display:grid;grid-template-columns:1fr 1fr;gap:4mm}
+.tel{background:#151515;border-radius:6mm;padding:2mm;box-shadow:0 3mm 7mm rgba(0,0,0,.4)}.tel img{width:100%;display:block;border-radius:4.5mm}
+.tels .tel:nth-child(2){transform:translateY(5mm)}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}
+.pb{background:#f4f2ef;border-radius:2.5mm;padding:3.5mm;font-size:9pt}.pb b{color:#b65f00}
+.alt{background:#f4f2ef;flex:1}
+.mods{display:grid;grid-template-columns:1fr 1fr;gap:6mm 5mm}
+.mod{display:grid;grid-template-columns:27mm 1fr;gap:4mm;align-items:start}
+.mod .tel{border-radius:3.5mm;padding:1.2mm}.mod .tel img{border-radius:2.6mm}
+.mod p{font-size:9.3pt;color:#5d5852}
+ul{list-style:none;padding:0;columns:2;column-gap:8mm;margin-top:3mm}
+li{break-inside:avoid;padding:1.3mm 0 1.3mm 5mm;border-bottom:.3mm solid #e2ddd6;position:relative;font-size:9.3pt}
+li::before{content:"";position:absolute;left:0;top:3.3mm;width:2.2mm;height:2.2mm;border-radius:.5mm;background:#f08700}
+.intro{color:#5d5852;margin-bottom:4mm;font-size:10pt}
+.off{border:.5mm solid #e2ddd6;border-radius:3mm;padding:3.5mm;display:flex;flex-direction:column;gap:1.5mm;font-size:9pt}
+.off.top1{border-color:#f08700}
+.tag{align-self:flex-start;font-size:8pt;font-weight:600;background:#f08700;color:#1d1d1d;border-radius:4mm;padding:.6mm 2.5mm}
+.off p{color:#5d5852}.off .pq{color:#2b2b2b}
+.note{font-size:8.5pt;color:#6a645d;margin-top:3mm}
+.atout{background:#f4f2ef;display:grid;grid-template-columns:1.2fr 1fr;gap:8mm;align-items:center}
+.quote{font-family:Archivo,sans-serif;font-size:12.5pt;font-weight:600;line-height:1.25;border-left:1.2mm solid #f08700;padding-left:4mm}
+ol{list-style:none;padding:0;display:grid;gap:2.2mm}
+ol li{display:grid;grid-template-columns:10mm 1fr 26mm;gap:4mm;align-items:center;background:#f4f2ef;border-radius:2.5mm;padding:1.8mm 4mm;border:0}
+ol li::before{display:none}
+ol i{font-style:normal;width:9mm;height:9mm;border-radius:50%;background:#f08700;display:grid;place-items:center;font-family:Archivo,sans-serif;font-weight:800;font-size:12pt}
+ol p{font-size:9.3pt;color:#5d5852}ol small{font-size:8.5pt;color:#6a645d;text-align:right}
+.cta{background:#f08700;color:#1d1d1d;margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:8mm;padding:6mm 14mm}
+.cta h2{margin:0}.cta p{font-size:10pt}
+.pied{font-size:8pt;color:#6a645d;padding:3mm 14mm 5mm}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm}
+.fx{background:#f4f2ef;border-radius:2.5mm;padding:3.5mm;font-size:9pt}.fx b{display:block;font-family:Archivo,sans-serif;font-size:11pt;margin-bottom:1mm}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:5mm}
+.cols h3{color:#b65f00;border-bottom:.5mm solid #f08700;padding-bottom:1.5mm;margin-bottom:1mm}
+.cols ul{columns:1;margin-top:0}
+.nw{white-space:nowrap}
+</style></head><body>
+
+<div class="page">
+  <div class="top"><img src="logo.png" alt="RBTP65"><span>Application de suivi de chantier · travaux publics</span></div>
+  <div class="hero">
+    <div>
+      <div class="lead">Conçue et utilisée par une entreprise de travaux publics</div>
+      <h1>Vos chantiers dans la poche, la paperasse en moins</h1>
+      <p>Heures, indemnités, rapports, relevés d'intérim, budget : vos chefs de chantier saisissent tout sur leur téléphone, même sans réseau, et les documents sortent prêts à envoyer.</p>
+      <div class="ch"><div><b>Hors ligne</b><span>fonctionne en zone blanche</span></div><div><b>Barème TP</b><span>zones et paniers automatiques</span></div><div><b>PDF</b><span>à vos couleurs</span></div></div>
+    </div>
+    <div class="tels"><div class="tel"><img src="heures.jpg" alt=""></div><div class="tel"><img src="budget.jpg" alt=""></div></div>
+  </div>
+  <div class="sec">
+    <h2>Moins de temps au bureau, des chiffres justes</h2>
+    <div class="g3">
+      <div class="pb"><h3>La paie sans recalcul</h3><b>Zones de déplacement et paniers calculés à la saisie</b>, selon le barème des travaux publics. Le récap du mois part au comptable en un clic.</div>
+      <div class="pb"><h3>L'intérim sans papier</h3><b>Relevés hebdomadaires signés au doigt</b> par l'intérimaire sur le téléphone, et envoyés à l'agence en PDF.</div>
+      <div class="pb"><h3>Les coûts sous contrôle</h3><b>Le devis comparé chaque jour aux dépenses réelles</b> : une dérive se voit pendant le chantier, pas à la facture.</div>
+    </div>
+  </div>
+  <div class="sec alt">
+    <h2>Quatre écrans qui changent la journée</h2>
+    <div class="mods">
+      <div class="mod"><div class="tel"><img src="heures.jpg" alt=""></div><div><h3>Les heures du jour</h3><p>Début, fin, pause : les heures, la zone et le panier se remplissent seuls. Salariés et intérimaires, chantier par chantier.</p></div></div>
+      <div class="mod"><div class="tel"><img src="rapport.jpg" alt=""></div><div><h3>Le rapport de chantier</h3><p>Météo, intempéries, travaux réalisés, photos. Effectif, engins et livraisons sont repris des saisies. PDF au client en deux clics.</p></div></div>
+      <div class="mod"><div class="tel"><img src="budget.jpg" alt=""></div><div><h3>Le budget prévu / réel</h3><p>Main-d'œuvre, engins, fournitures : chaque poste du devis avec son avancement, les dépenses hors devis et la marge projetée.</p></div></div>
+      <div class="mod"><div class="tel"><img src="releve.jpg" alt=""></div><div><h3>Les relevés d'intérim</h3><p>Un relevé par agence et par semaine, jour par jour, signé par l'intérimaire et visé par l'entreprise.</p></div></div>
+    </div>
+    <p class="note">Captures de l'application, avec des données de démonstration.</p>
+  </div>
+</div>
+
+<div class="page">
+  <div class="top"><img src="logo.png" alt="RBTP65"><span>Application de suivi de chantier · travaux publics</span></div>
+  <div class="sec">
+    <h2>Toutes les fonctions</h2>
+    <div class="cols">
+      <div><h3>Sur le chantier</h3><ul>
+        <li>Feuilles d'heures salariés et intérimaires</li><li>Matériaux et locations avec le catalogue de prix</li><li>Photo du bon de livraison</li><li>Rapport journalier avec photos</li><li>Bons de commande fournisseurs</li><li>Rappel à 16 h 30 si les heures manquent</li></ul></div>
+      <div><h3>Au bureau</h3><ul>
+        <li>Journal de toutes les saisies, export Excel</li><li>Récapitulatif par chantier, personne, engin</li><li>Budget prévu au devis face au réel</li><li>Gestion des chantiers et des distances</li><li>Comptes et accès de l'équipe</li><li>Documents PDF à votre logo</li></ul></div>
+      <div><h3>Paie et intérim</h3><ul>
+        <li>Zones de déplacement automatiques</li><li>Paniers selon l'heure de fin</li><li>Heures supplémentaires par semaine</li><li>Récap mensuel pour le comptable</li><li>Coût intérim avec coefficient d'agence</li><li>Relevés hebdomadaires signés</li></ul></div>
+    </div>
+  </div>
+  <div class="sec atout">
+    <div><h2>Pensée pour le terrain</h2><p>Gros boutons, peu de champs, des listes à choisir plutôt qu'à taper. Les règles des travaux publics sont déjà dedans. Et quand le réseau ne passe pas, tout est gardé sur le téléphone et part dès que ça capte.</p></div>
+    <p class="quote">Testée chaque jour sur nos propres chantiers des Hautes-Pyrénées.</p>
+  </div>
+  <div class="sec">
+    <h2>Simple à mettre en route</h2>
+    <ol>
+      <li><i>1</i><div><h3>Installation en une minute</h3><p>Depuis Safari ou Chrome, « Ajouter à l'écran d'accueil » : l'application s'ouvre comme les autres, sans passer par un store.</p></div><small>iPhone et Android</small></li>
+      <li><i>2</i><div><h3>Vos chantiers et votre équipe</h3><p>Le responsable crée les chantiers et les comptes des chefs de chantier, chacun avec son accès.</p></div><small>accès par rôle</small></li>
+      <li><i>3</i><div><h3>Saisie sur le chantier</h3><p>Heures, matériaux, rapport du jour : quelques minutes en fin de journée, avec un rappel à 16 h 30.</p></div><small>même hors ligne</small></li>
+      <li><i>4</i><div><h3>Documents prêts à envoyer</h3><p>Rapports, relevés d'intérim, bons de commande, récap de paie : en PDF ou Excel, par e-mail ou SMS.</p></div><small>en un clic</small></li>
+    </ol>
+  </div>
+  <div class="cta">
+    <div><h2>Devenez entreprise pilote en 2027</h2><p>L'application s'ouvre à d'autres entreprises de travaux publics. Contactez-nous pour une démonstration sur vos chantiers.</p></div>
+    <p><b>Bastien Redondo</b>, gérant de RBTP65<br>contact@rbtp65.fr<br><span class="nw">06 95 99 71 87</span></p>
+  </div>
+  <div class="pied">RBTP65 EURL · 15 rue du Sacré-Cœur, 65100 Lourdes · RCS Tarbes 989 498 258 · rbtp65.fr</div>
+</div>
+</body></html>
