@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Application chantiers RBTP65</title>
+<meta name="claude:search" content="Page de présentation d'une application de suivi de chantier pour les entreprises de travaux publics : problèmes résolus, modules, pistes de vente par abonnement et démarche de lancement. Fond blanc, orange et anthracite, captures d'écran de téléphone. Ressemble à une plaquette commerciale ou un dossier de présentation de projet.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1b1b1b);--ink:light-dark(#2b2b2b,#f1efec);--mute:light-dark(#6a645d,#b8b1a8);--or:#f08700;--orink:light-dark(#b65f00,#ffa733);--pan:light-dark(#f4f2ef,#262524);--line:light-dark(#e2ddd6,#3a3836);--anth:#2b2b2b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(34px,5.2vw,52px);font-weight:800}
+h2{font-size:clamp(28px,3.6vw,40px);font-weight:800;margin-bottom:12px}
+h3{font-size:20px;font-weight:600;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+img{max-width:100%;display:block}
+.band{padding-block:clamp(32px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+nav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:14px;border-bottom:4px solid var(--or)}
+nav img{height:52px;width:auto;background:#fff;border-radius:6px;padding:2px 4px}
+nav span{color:var(--mute);font-size:14px}
+.hero{background:var(--anth);color:#f4f2ef}
+.hero .in{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero p{color:#d6d0c8;font-size:18px}
+.hero .lead{color:var(--or);font-family:Archivo,sans-serif;font-weight:600;font-size:18px;margin-bottom:14px}
+.chiffres{display:flex;flex-wrap:wrap;gap:12px 28px;margin-top:22px}
+.chiffres div{border-left:3px solid var(--or);padding-left:12px}
+.chiffres b{display:block;font-family:Archivo,sans-serif;font-size:26px;color:#fff}
+.chiffres span{font-size:14px;color:#c9c2b9}
+.phones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.tel{background:#151515;border-radius:28px;padding:9px;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.tel img{border-radius:20px;width:100%}
+.phones .tel:nth-child(2){transform:translateY(34px)}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;margin-top:20px}
+.pb{background:var(--pan);border-radius:10px;padding:20px}
+.pb b{color:var(--orink)}
+.mods{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:22px;margin-top:22px}
+.mod{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:start}
+.mod .tel{border-radius:16px;padding:5px}.mod .tel img{border-radius:12px}
+.mod p{font-size:15.5px;color:var(--mute);margin:0}
+.list{columns:2 260px;column-gap:32px;padding:0;margin:18px 0 0;list-style:none}
+.list li{break-inside:avoid;padding:8px 0 8px 22px;border-bottom:1px solid var(--line);position:relative}
+.list li::before{content:"";position:absolute;left:0;top:16px;width:10px;height:10px;border-radius:2px;background:var(--or)}
+.offres{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;margin-top:22px}
+.offre{border:2px solid var(--line);border-radius:12px;padding:22px;display:flex;flex-direction:column;gap:8px}
+.offre.top{border-color:var(--or)}
+.offre .tag{align-self:flex-start;font-size:13px;font-weight:600;background:var(--or);color:#1d1d1d;border-radius:20px;padding:3px 10px}
+.offre p{margin:0;color:var(--mute);font-size:15.5px}
+.offre .pq{color:var(--ink)}
+.alt{background:var(--pan)}
+.steps{display:grid;gap:12px;margin-top:20px;padding:0;list-style:none}
+.steps li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--bg);border-radius:10px;padding:14px 16px}
+.steps i{font-style:normal;width:40px;height:40px;border-radius:50%;background:var(--or);color:#1d1d1d;display:grid;place-items:center;font-family:Archivo,sans-serif;font-weight:800;font-size:18px}
+.steps small{color:var(--mute);font-size:14px;text-align:right}
+.atout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+.quote{font-family:Archivo,sans-serif;font-size:clamp(22px,2.6vw,30px);font-weight:600;line-height:1.25;border-left:5px solid var(--or);padding-left:18px}
+.warn{font-size:14px;color:var(--mute);border-top:1px solid var(--line);padding-top:12px;margin-top:20px}
+.cta{background:var(--or);color:#1d1d1d}
+.cta .in{display:flex;flex-wrap:wrap;gap:20px 40px;align-items:center;justify-content:space-between}
+.cta h2{margin:0}
+.cta p{margin:6px 0 0}
+.cta a{color:#1d1d1d;font-weight:600}
+footer{font-size:14px;color:var(--mute)}
+@media(max-width:760px){.hero .in,.atout{grid-template-columns:minmax(0,1fr)}.phones{max-width:420px}.steps li{grid-template-columns:44px minmax(0,1fr)}.steps small{grid-column:2;text-align:left}}
+</style>
+</head>
+<body>
+<div class="band" style="padding-block:0"><nav class="in"><img src="logo.png" alt="RBTP65 Travaux publics"><span>Projet d'application · présentation 2027</span></nav></div>
+
+<header class="band hero">
+  <div class="in">
+    <div>
+      <div class="lead">Conçue et utilisée par une entreprise de travaux publics</div>
+      <h1>L'application de chantier qui fait la paperasse à la place des chefs</h1>
+      <p style="margin-top:16px">Heures, indemnités conventionnelles, rapports, relevés d'intérim, budget : tout se saisit sur le téléphone, même sans réseau, et sort en PDF prêt à envoyer.</p>
+      <div class="chiffres">
+        <div><b>Déc. 2026</b><span>en service chez RBTP65</span></div>
+        <div><b>Hors ligne</b><span>fonctionne en zone blanche</span></div>
+        <div><b>Barème TP</b><span>zones et paniers automatiques</span></div>
+      </div>
+    </div>
+    <div class="phones" aria-label="Captures de l'application">
+      <div class="tel"><img src="heures.jpg" alt="Feuille d'heures avec zone et panier calculés"></div>
+      <div class="tel"><img src="budget.jpg" alt="Budget prévu face au réel"></div>
+    </div>
+  </div>
+</header>
+
+<section class="band">
+  <div class="in">
+    <h2>Dans une petite entreprise de TP, la fin de journée coûte cher</h2>
+    <p>Trois tâches reviennent chaque semaine, prennent du temps au gérant et provoquent des erreurs.</p>
+    <div class="grid3">
+      <div class="pb"><h3>Les indemnités de paie</h3><p><b>Zones, paniers, grands déplacements</b> recalculés à la main d'après des feuilles papier, selon un barème qui change chaque année et chaque région.</p></div>
+      <div class="pb"><h3>Les relevés d'intérim</h3><p><b>Relevés à faire signer et à envoyer</b> chaque semaine aux agences, souvent en retard, avec des litiges sur les heures.</p></div>
+      <div class="pb"><h3>Le suivi des coûts</h3><p><b>On découvre la dérive d'un chantier à la facture</b>, quand il est trop tard pour réagir sur les quantités ou les heures.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="in">
+    <h2>Ce que l'application fait déjà</h2>
+    <p>Captures de l'application réelle, avec des données de démonstration.</p>
+    <div class="mods">
+      <div class="mod"><div class="tel"><img src="heures.jpg" alt=""></div><div><h3>Heures du jour</h3><p>Zone de déplacement calculée depuis la commune du chantier, panier coché si la fin dépasse 14 h, coût de l'intérimaire avec le coefficient de l'agence.</p></div></div>
+      <div class="mod"><div class="tel"><img src="rapport.jpg" alt=""></div><div><h3>Rapport de chantier</h3><p>Météo, intempéries, travaux, photos ; effectif, engins et livraisons repris tout seuls. PDF au client en deux clics.</p></div></div>
+      <div class="mod"><div class="tel"><img src="budget.jpg" alt=""></div><div><h3>Budget prévu / réel</h3><p>Le devis comparé aux saisies poste par poste, dépenses hors devis isolées, marge projetée en fin de chantier.</p></div></div>
+      <div class="mod"><div class="tel"><img src="releve.jpg" alt=""></div><div><h3>Relevés d'intérim signés</h3><p>Un relevé par agence et par semaine, signé au doigt par l'intérimaire, cachet de l'entreprise, PDF envoyé.</p></div></div>
+    </div>
+    <ul class="list">
+      <li>Matériaux et locations avec le catalogue de prix et la photo du bon de livraison</li>
+      <li>Bons de commande fournisseurs en PDF, envoyés par e-mail ou SMS</li>
+      <li>Récap mensuel pour la paie : heures sup. par semaine, paniers, zones, export Excel</li>
+      <li>Rappel à 16 h 30 si les heures ou le rapport du jour manquent</li>
+      <li>Comptes par salarié, rôles chef de chantier et responsable</li>
+      <li>Synchronisation de nuit avec le logiciel de gestion Costructor</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band">
+  <div class="in">
+    <h2>Trois produits à vendre, par ordre d'intérêt</h2>
+    <p>Une même application, présentée par le problème qu'elle règle. Les prix restent à fixer après les entretiens avec les entreprises.</p>
+    <div class="offres">
+      <div class="offre top"><span class="tag">Cœur de l'offre</span><h3>Heures et indemnités TP automatiques</h3><p class="pq">Pour : TPE et PME de travaux publics, 1 à 30 salariés.</p><p>Le gain se voit dès la première paie. À ajouter : barèmes de toutes les régions, conventions TP et Bâtiment, export vers les logiciels de paie.</p></div>
+      <div class="offre"><span class="tag">Produit d'appel</span><h3>Relevés d'intérim signés sur téléphone</h3><p class="pq">Pour : toute entreprise du BTP qui emploie des intérimaires, et les agences elles-mêmes.</p><p>Simple à comprendre et à essayer, peu cher : il fait entrer les clients avant le reste de l'application.</p></div>
+      <div class="offre"><span class="tag">À construire</span><h3>Conformité chantier</h3><p class="pq">Pour : les gérants qui portent la responsabilité pénale.</p><p>Suivi des DT-DICT par chantier, alertes AIPR, CACES et SST qui expirent, vérifications périodiques des engins. Le suivi, pas le dépôt des déclarations.</p></div>
+    </div>
+    <p class="warn">Inclus dans l'abonnement, sans être des arguments de vente : rapports avec photos, bons de commande, budget prévu / réel (ce dernier dépend du logiciel de devis du client ; option à négocier avec Costructor).</p>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="in atout">
+    <div>
+      <h2>L'atout : un logiciel de terrain, fait par le terrain</h2>
+      <p>Les éditeurs généralistes vendent le même outil au plombier, au paysagiste et au terrassier. Celui-ci part des règles du TP : zones concentriques, paniers, intérim, réseaux, engins. Il est testé chaque jour sur les chantiers d'une entreprise de Lourdes.</p>
+    </div>
+    <p class="quote">Le meilleur argument face à un confrère : « je l'utilise sur mes propres chantiers ».</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="in">
+    <h2>La démarche : valider avant d'investir</h2>
+    <ol class="steps">
+      <li><i>1</i><div><h3>Écouter 10 entreprises de TP</h3><p style="margin:0">Confrères, sous-traitants, clients de nos fournisseurs : ce qui leur fait perdre le plus de temps, et ce qu'ils paieraient pour le régler.</p></div><small>janvier 2027</small></li>
+      <li><i>2</i><div><h3>Version multi-entreprises</h3><p style="margin:0">Données séparées par client, logo et mentions légales, barèmes par région, Costructor en option. RBTP65 devient le premier client.</p></div><small>en parallèle</small></li>
+      <li><i>3</i><div><h3>Pilote gratuit de 2 mois</h3><p style="margin:0">Avec 3 entreprises volontaires, pour mesurer l'usage réel et ajuster le prix.</p></div><small>printemps 2027</small></li>
+      <li><i>4</i><div><h3>Abonnement en ligne</h3><p style="margin:0">Inscription, essai, paiement mensuel, conditions générales et contrat de traitement des données (RGPD).</p></div><small>après le pilote</small></li>
+    </ol>
+    <p class="warn">À vérifier avant de vendre : l'activité logiciel dans les statuts (ou une structure dédiée), les prix du marché, les conditions de chaque convention régionale. Les captures de cette page utilisent des données fictives.</p>
+  </div>
+</section>
+
+<section class="band cta">
+  <div class="in">
+    <div>
+      <h2>Entreprises pilotes recherchées</h2>
+      <p>Vous dirigez une entreprise de TP et voulez tester l'application gratuitement en 2027 ?</p>
+    </div>
+    <p>Bastien Redondo, gérant de RBTP65<br><a href="mailto:contact@rbtp65.fr">contact@rbtp65.fr</a> · 06 95 99 71 87</p>
+  </div>
+</section>
+
+<footer class="band" style="padding-block:20px"><div class="in">RBTP65 EURL · 15 rue du Sacré-Cœur, 65100 Lourdes · RCS Tarbes 989 498 258</div></footer>
+</body>
+</html>
