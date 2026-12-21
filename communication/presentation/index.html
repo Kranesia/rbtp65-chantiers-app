@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Application chantiers RBTP65</title>
-<meta name="claude:search" content="Page de présentation d'une application de suivi de chantier pour les entreprises de travaux publics : problèmes résolus, modules, pistes de vente par abonnement et démarche de lancement. Fond blanc, orange et anthracite, captures d'écran de téléphone. Ressemble à une plaquette commerciale ou un dossier de présentation de projet.">
+<meta name="claude:search" content="Plaquette de présentation d'une application de suivi de chantier pour les entreprises de travaux publics : bénéfices, écrans principaux, liste des fonctions, mise en route et contact pour devenir entreprise pilote. Fond blanc, orange et anthracite, captures d'écran de téléphone. Ressemble à une page produit ou une brochure commerciale.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
@@ -66,21 +66,24 @@ nav span{color:var(--mute);font-size:14px}
 .cta a{color:#1d1d1d;font-weight:600}
 footer{font-size:14px;color:var(--mute)}
 @media(max-width:760px){.hero .in,.atout{grid-template-columns:minmax(0,1fr)}.phones{max-width:420px}.steps li{grid-template-columns:44px minmax(0,1fr)}.steps small{grid-column:2;text-align:left}}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px;margin-top:20px}
+.cols h3{color:var(--orink);border-bottom:2px solid var(--or);padding-bottom:6px;margin-bottom:4px}
+.cols .list{columns:1;margin-top:0}
 </style>
 </head>
 <body>
-<div class="band" style="padding-block:0"><nav class="in"><img src="logo.png" alt="RBTP65 Travaux publics"><span>Projet d'application · présentation 2027</span></nav></div>
+<div class="band" style="padding-block:0"><nav class="in"><img src="logo.png" alt="RBTP65 Travaux publics"><span>Application de suivi de chantier · travaux publics</span></nav></div>
 
 <header class="band hero">
   <div class="in">
     <div>
       <div class="lead">Conçue et utilisée par une entreprise de travaux publics</div>
-      <h1>L'application de chantier qui fait la paperasse à la place des chefs</h1>
-      <p style="margin-top:16px">Heures, indemnités conventionnelles, rapports, relevés d'intérim, budget : tout se saisit sur le téléphone, même sans réseau, et sort en PDF prêt à envoyer.</p>
+      <h1>Vos chantiers dans la poche, la paperasse en moins</h1>
+      <p style="margin-top:16px">Heures, indemnités, rapports, relevés d'intérim, budget : vos chefs de chantier saisissent tout sur leur téléphone, même sans réseau, et les documents sortent prêts à envoyer.</p>
       <div class="chiffres">
-        <div><b>Déc. 2026</b><span>en service chez RBTP65</span></div>
         <div><b>Hors ligne</b><span>fonctionne en zone blanche</span></div>
         <div><b>Barème TP</b><span>zones et paniers automatiques</span></div>
+        <div><b>PDF</b><span>à vos couleurs</span></div>
       </div>
     </div>
     <div class="phones" aria-label="Captures de l'application">
@@ -92,83 +95,71 @@ footer{font-size:14px;color:var(--mute)}
 
 <section class="band">
   <div class="in">
-    <h2>Dans une petite entreprise de TP, la fin de journée coûte cher</h2>
-    <p>Trois tâches reviennent chaque semaine, prennent du temps au gérant et provoquent des erreurs.</p>
+    <h2>Moins de temps au bureau, des chiffres justes</h2>
     <div class="grid3">
-      <div class="pb"><h3>Les indemnités de paie</h3><p><b>Zones, paniers, grands déplacements</b> recalculés à la main d'après des feuilles papier, selon un barème qui change chaque année et chaque région.</p></div>
-      <div class="pb"><h3>Les relevés d'intérim</h3><p><b>Relevés à faire signer et à envoyer</b> chaque semaine aux agences, souvent en retard, avec des litiges sur les heures.</p></div>
-      <div class="pb"><h3>Le suivi des coûts</h3><p><b>On découvre la dérive d'un chantier à la facture</b>, quand il est trop tard pour réagir sur les quantités ou les heures.</p></div>
+      <div class="pb"><h3>La paie sans recalcul</h3><p><b>Zones de déplacement et paniers calculés à la saisie</b>, selon le barème des travaux publics. Le récap du mois part au comptable en un clic.</p></div>
+      <div class="pb"><h3>L'intérim sans papier</h3><p><b>Relevés hebdomadaires signés au doigt</b> par l'intérimaire sur le téléphone, et envoyés à l'agence en PDF.</p></div>
+      <div class="pb"><h3>Les coûts sous contrôle</h3><p><b>Le devis comparé chaque jour aux dépenses réelles</b> : une dérive se voit pendant le chantier, pas à la facture.</p></div>
     </div>
   </div>
 </section>
 
 <section class="band alt">
   <div class="in">
-    <h2>Ce que l'application fait déjà</h2>
-    <p>Captures de l'application réelle, avec des données de démonstration.</p>
+    <h2>Quatre écrans qui changent la journée</h2>
+    <p>Captures de l'application, avec des données de démonstration.</p>
     <div class="mods">
-      <div class="mod"><div class="tel"><img src="heures.jpg" alt=""></div><div><h3>Heures du jour</h3><p>Zone de déplacement calculée depuis la commune du chantier, panier coché si la fin dépasse 14 h, coût de l'intérimaire avec le coefficient de l'agence.</p></div></div>
-      <div class="mod"><div class="tel"><img src="rapport.jpg" alt=""></div><div><h3>Rapport de chantier</h3><p>Météo, intempéries, travaux, photos ; effectif, engins et livraisons repris tout seuls. PDF au client en deux clics.</p></div></div>
-      <div class="mod"><div class="tel"><img src="budget.jpg" alt=""></div><div><h3>Budget prévu / réel</h3><p>Le devis comparé aux saisies poste par poste, dépenses hors devis isolées, marge projetée en fin de chantier.</p></div></div>
-      <div class="mod"><div class="tel"><img src="releve.jpg" alt=""></div><div><h3>Relevés d'intérim signés</h3><p>Un relevé par agence et par semaine, signé au doigt par l'intérimaire, cachet de l'entreprise, PDF envoyé.</p></div></div>
+      <div class="mod"><div class="tel"><img src="heures.jpg" alt=""></div><div><h3>Les heures du jour</h3><p>Début, fin, pause : les heures, la zone et le panier se remplissent seuls. Salariés et intérimaires, chantier par chantier.</p></div></div>
+      <div class="mod"><div class="tel"><img src="rapport.jpg" alt=""></div><div><h3>Le rapport de chantier</h3><p>Météo, intempéries, travaux réalisés, photos. Effectif, engins et livraisons sont repris des saisies. PDF au client en deux clics.</p></div></div>
+      <div class="mod"><div class="tel"><img src="budget.jpg" alt=""></div><div><h3>Le budget prévu / réel</h3><p>Main-d'œuvre, engins, fournitures : chaque poste du devis avec son avancement, les dépenses hors devis et la marge projetée.</p></div></div>
+      <div class="mod"><div class="tel"><img src="releve.jpg" alt=""></div><div><h3>Les relevés d'intérim</h3><p>Un relevé par agence et par semaine, jour par jour, signé par l'intérimaire et visé par l'entreprise.</p></div></div>
     </div>
-    <ul class="list">
-      <li>Matériaux et locations avec le catalogue de prix et la photo du bon de livraison</li>
-      <li>Bons de commande fournisseurs en PDF, envoyés par e-mail ou SMS</li>
-      <li>Récap mensuel pour la paie : heures sup. par semaine, paniers, zones, export Excel</li>
-      <li>Rappel à 16 h 30 si les heures ou le rapport du jour manquent</li>
-      <li>Comptes par salarié, rôles chef de chantier et responsable</li>
-      <li>Synchronisation de nuit avec le logiciel de gestion Costructor</li>
-    </ul>
   </div>
 </section>
 
 <section class="band">
   <div class="in">
-    <h2>Trois produits à vendre, par ordre d'intérêt</h2>
-    <p>Une même application, présentée par le problème qu'elle règle. Les prix restent à fixer après les entretiens avec les entreprises.</p>
-    <div class="offres">
-      <div class="offre top"><span class="tag">Cœur de l'offre</span><h3>Heures et indemnités TP automatiques</h3><p class="pq">Pour : TPE et PME de travaux publics, 1 à 30 salariés.</p><p>Le gain se voit dès la première paie. À ajouter : barèmes de toutes les régions, conventions TP et Bâtiment, export vers les logiciels de paie.</p></div>
-      <div class="offre"><span class="tag">Produit d'appel</span><h3>Relevés d'intérim signés sur téléphone</h3><p class="pq">Pour : toute entreprise du BTP qui emploie des intérimaires, et les agences elles-mêmes.</p><p>Simple à comprendre et à essayer, peu cher : il fait entrer les clients avant le reste de l'application.</p></div>
-      <div class="offre"><span class="tag">À construire</span><h3>Conformité chantier</h3><p class="pq">Pour : les gérants qui portent la responsabilité pénale.</p><p>Suivi des DT-DICT par chantier, alertes AIPR, CACES et SST qui expirent, vérifications périodiques des engins. Le suivi, pas le dépôt des déclarations.</p></div>
+    <h2>Toutes les fonctions</h2>
+    <div class="cols">
+      <div><h3>Sur le chantier</h3><ul class="list"><li>Feuilles d'heures salariés et intérimaires</li><li>Matériaux et locations avec le catalogue de prix</li><li>Photo du bon de livraison</li><li>Rapport journalier avec photos</li><li>Bons de commande fournisseurs</li><li>Rappel à 16 h 30 si les heures manquent</li></ul></div>
+      <div><h3>Au bureau</h3><ul class="list"><li>Journal de toutes les saisies, export Excel</li><li>Récapitulatif par chantier, personne, engin</li><li>Budget prévu au devis face au réel</li><li>Gestion des chantiers et des distances</li><li>Comptes et accès de l'équipe</li><li>Documents PDF à votre logo</li></ul></div>
+      <div><h3>Paie et intérim</h3><ul class="list"><li>Zones de déplacement automatiques</li><li>Paniers selon l'heure de fin</li><li>Heures supplémentaires par semaine</li><li>Récap mensuel pour le comptable</li><li>Coût intérim avec coefficient d'agence</li><li>Relevés hebdomadaires signés</li></ul></div>
     </div>
-    <p class="warn">Inclus dans l'abonnement, sans être des arguments de vente : rapports avec photos, bons de commande, budget prévu / réel (ce dernier dépend du logiciel de devis du client ; option à négocier avec Costructor).</p>
   </div>
 </section>
 
 <section class="band alt">
   <div class="in atout">
     <div>
-      <h2>L'atout : un logiciel de terrain, fait par le terrain</h2>
-      <p>Les éditeurs généralistes vendent le même outil au plombier, au paysagiste et au terrassier. Celui-ci part des règles du TP : zones concentriques, paniers, intérim, réseaux, engins. Il est testé chaque jour sur les chantiers d'une entreprise de Lourdes.</p>
+      <h2>Pensée pour le terrain</h2>
+      <p>Gros boutons, peu de champs, des listes à choisir plutôt qu'à taper. Les règles des travaux publics sont déjà dedans. Et quand le réseau ne passe pas, tout est gardé sur le téléphone et part dès que ça capte.</p>
     </div>
-    <p class="quote">Le meilleur argument face à un confrère : « je l'utilise sur mes propres chantiers ».</p>
+    <p class="quote">Testée chaque jour sur nos propres chantiers des Hautes-Pyrénées.</p>
   </div>
 </section>
 
 <section class="band">
   <div class="in">
-    <h2>La démarche : valider avant d'investir</h2>
+    <h2>Simple à mettre en route</h2>
     <ol class="steps">
-      <li><i>1</i><div><h3>Écouter 10 entreprises de TP</h3><p style="margin:0">Confrères, sous-traitants, clients de nos fournisseurs : ce qui leur fait perdre le plus de temps, et ce qu'ils paieraient pour le régler.</p></div><small>janvier 2027</small></li>
-      <li><i>2</i><div><h3>Version multi-entreprises</h3><p style="margin:0">Données séparées par client, logo et mentions légales, barèmes par région, Costructor en option. RBTP65 devient le premier client.</p></div><small>en parallèle</small></li>
-      <li><i>3</i><div><h3>Pilote gratuit de 2 mois</h3><p style="margin:0">Avec 3 entreprises volontaires, pour mesurer l'usage réel et ajuster le prix.</p></div><small>printemps 2027</small></li>
-      <li><i>4</i><div><h3>Abonnement en ligne</h3><p style="margin:0">Inscription, essai, paiement mensuel, conditions générales et contrat de traitement des données (RGPD).</p></div><small>après le pilote</small></li>
+      <li><i>1</i><div><h3>Installation en une minute</h3><p style="margin:0">Depuis Safari ou Chrome, « Ajouter à l'écran d'accueil » : l'application s'ouvre comme les autres, sans passer par un store.</p></div><small>iPhone et Android</small></li>
+      <li><i>2</i><div><h3>Vos chantiers et votre équipe</h3><p style="margin:0">Le responsable crée les chantiers et les comptes des chefs de chantier, chacun avec son accès.</p></div><small>accès par rôle</small></li>
+      <li><i>3</i><div><h3>Saisie sur le chantier</h3><p style="margin:0">Heures, matériaux, rapport du jour : quelques minutes en fin de journée, avec un rappel à 16 h 30.</p></div><small>même hors ligne</small></li>
+      <li><i>4</i><div><h3>Documents prêts à envoyer</h3><p style="margin:0">Rapports, relevés d'intérim, bons de commande, récap de paie : en PDF ou Excel, par e-mail ou SMS.</p></div><small>en un clic</small></li>
     </ol>
-    <p class="warn">À vérifier avant de vendre : l'activité logiciel dans les statuts (ou une structure dédiée), les prix du marché, les conditions de chaque convention régionale. Les captures de cette page utilisent des données fictives.</p>
   </div>
 </section>
 
 <section class="band cta">
   <div class="in">
     <div>
-      <h2>Entreprises pilotes recherchées</h2>
-      <p>Vous dirigez une entreprise de TP et voulez tester l'application gratuitement en 2027 ?</p>
+      <h2>Devenez entreprise pilote en 2027</h2>
+      <p>L'application s'ouvre à d'autres entreprises de travaux publics. Contactez-nous pour une démonstration sur vos chantiers.</p>
     </div>
     <p>Bastien Redondo, gérant de RBTP65<br><a href="mailto:contact@rbtp65.fr">contact@rbtp65.fr</a> · 06 95 99 71 87</p>
   </div>
 </section>
 
-<footer class="band" style="padding-block:20px"><div class="in">RBTP65 EURL · 15 rue du Sacré-Cœur, 65100 Lourdes · RCS Tarbes 989 498 258</div></footer>
+<footer class="band" style="padding-block:20px"><div class="in">RBTP65 EURL · 15 rue du Sacré-Cœur, 65100 Lourdes · RCS Tarbes 989 498 258 · rbtp65.fr</div></footer>
 </body>
 </html>
