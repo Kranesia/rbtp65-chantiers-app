@@ -1,6 +1,6 @@
 // Budget prévu (devis Costructor) face au réel (saisies de l'application), pour un chantier.
-import { cout, type Saisie } from './calc';
-import type { PosteBudget } from './store';
+// Importé aussi par le rappel de 16 h 30 côté serveur (Deno) : d'où l'extension .ts explicite.
+import { cout, type PosteBudget, type Saisie } from './calc.ts';
 
 export type LigneBudget = {
   cle: string; nom: string; type: PosteBudget['type']; unite: string;
@@ -73,4 +73,36 @@ export function comparer(postes: PosteBudget[], saisies: Saisie[], venteHT: numb
     heuresReelles,
     lignes, horsDevis,
   };
+}
+
+export type AlerteBudget = { chantierId: string; chantier: string; cle: string; message: string };
+
+/**
+ * Dérapages à signaler au responsable, chantier par chantier (chantiers en cours avec un devis relié) :
+ * 80 % puis 100 % du coût prévu dépensé, heures prévues dépassées, marge projetée sous la moitié de la marge prévue,
+ * puis marge projetée négative. Chaque « cle » n'est signalée qu'une fois (le rappel garde la trace des envois).
+ */
+export function alertesBudget(
+  chantiers: { id: string; nom: string; statut?: string; devis_id?: string | null; supprime?: boolean }[],
+  devis: { id: string; montant_ht?: number | string | null; budget?: PosteBudget[] | null }[],
+  saisies: Saisie[],
+): AlerteBudget[] {
+  const res: AlerteBudget[] = [];
+  const eur = (v: number) => `${Math.round(v).toLocaleString('fr-FR')} €`;
+  for (const c of chantiers) {
+    if (c.supprime || c.statut === 'terminé' || !c.devis_id) continue;
+    const d = devis.find(x => x.id === c.devis_id);
+    if (!d?.budget?.length) continue;
+    const cmp = comparer(d.budget, saisies.filter(s => s.chantier_id === c.id && !s.supprime), Number(d.montant_ht) || 0);
+    const pousser = (cle: string, message: string) => res.push({ chantierId: c.id, chantier: c.nom, cle, message: `${c.nom} : ${message}` });
+    const pct = cmp.consomme != null ? Math.round(cmp.consomme * 100) : null;
+    if (pct != null && pct >= 100) pousser('conso100', `budget dépassé (${pct} % du coût prévu, ${eur(cmp.coutReel)} sur ${eur(cmp.coutPrevu)})`);
+    else if (pct != null && pct >= 80) pousser('conso80', `${pct} % du budget déjà dépensé`);
+    if (cmp.heuresPrevues > 0 && cmp.heuresReelles > cmp.heuresPrevues)
+      pousser('heures', `${Math.round(cmp.heuresReelles)} h passées pour ${Math.round(cmp.heuresPrevues)} h prévues`);
+    if (cmp.venteHT > 0 && cmp.margeProjetee < 0) pousser('marge0', `marge projetée négative (${eur(cmp.margeProjetee)})`);
+    else if (cmp.venteHT > 0 && cmp.margePrevue > 0 && cmp.margeProjetee < cmp.margePrevue / 2)
+      pousser('marge50', `marge projetée ${eur(cmp.margeProjetee)} au lieu de ${eur(cmp.margePrevue)} prévus`);
+  }
+  return res;
 }

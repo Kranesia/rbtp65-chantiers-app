@@ -1,10 +1,13 @@
 // Fonction « rappel » : chaque jour de semaine à 16 h 30 (heure de Paris), notifie les personnes abonnées
 // qui n'ont pas encore saisi les heures du jour ou le rapport de chantier.
-// Le responsable reçoit en plus les échéances de la flotte (même calcul que l'onglet Flotte de l'application).
+// Le responsable reçoit en plus : les heures à valider, les dérapages de budget (une fois chacun)
+// et les échéances de la flotte (mêmes calculs que l'application).
 // Appelée par pg_cron (en-tête x-rappel = secret). { "apercu": true } calcule les messages sans rien envoyer. { "force": true } envoie hors horaire (essai) ; { "test": true } envoie un message d'essai.
 import webpush from 'npm:web-push@3.6.7';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { alertes, messageFlotte, type Evenement, type Vehicule } from '../../../src/lib/flotte.ts';
+import { alertesBudget } from '../../../src/lib/budget.ts';
+import type { Saisie } from '../../../src/lib/calc.ts';
 
 const rep = (corps: unknown, status = 200) => new Response(JSON.stringify(corps), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -37,6 +40,27 @@ Deno.serve(async (req) => {
     const journal = (fj ?? []).map((r) => ({ ...r.data, id: r.id, vehicule_id: r.vehicule_id, date: r.date }) as Evenement);
     flotte = messageFlotte(alertes(vehicules, journal, t.jour), t.jour, t.lundi || Boolean(b.lundi));
   }
+
+  // Pour le responsable : heures à valider et dérapages de budget.
+  const lignesAdmin: string[] = [];
+  const nouvellesAlertes: { cle: string; message: string }[] = [];
+  if ((abonnements ?? []).some((a) => role.get(a.user_id) === 'admin')) {
+    const { data: reg } = await db.from('reglages').select('data').eq('id', 1).maybeSingle();
+    const { data: lignes } = await db.from('saisies').select('id, chantier_id, type, date, data').eq('supprime', false);
+    const saisies = (lignes ?? []).map((r) => ({ ...r.data, id: r.id, chantier_id: r.chantier_id, type: r.type, date: r.date }) as Saisie);
+    if (reg?.data?.validationHeures !== false) {
+      const n = saisies.filter((s) => s.type === 'mo' && !s.valide && s.date < t.jour).length;
+      if (n) lignesAdmin.push(`${n} saisie${n > 1 ? 's' : ''} d'heures à valider (Récap → Heures à valider).`);
+    }
+    const { data: ch } = await db.from('chantiers').select('id, nom, statut, devis_id, supprime').eq('supprime', false);
+    const ids = [...new Set((ch ?? []).map((c) => c.devis_id).filter(Boolean))];
+    const { data: dv } = ids.length ? await db.from('costructor_devis').select('id, montant_ht, budget').in('id', ids) : { data: [] };
+    const toutes = alertesBudget(ch ?? [], dv ?? [], saisies);
+    const { data: deja } = toutes.length ? await db.from('alertes_envoyees').select('cle').in('cle', toutes.map((a) => `${a.chantierId}:${a.cle}`)) : { data: [] };
+    const envoyees = new Set((deja ?? []).map((x) => x.cle));
+    for (const a of toutes) if (!envoyees.has(`${a.chantierId}:${a.cle}`)) nouvellesAlertes.push({ cle: `${a.chantierId}:${a.cle}`, message: a.message });
+    if (nouvellesAlertes.length) lignesAdmin.push(`Budget : ${nouvellesAlertes.slice(0, 3).map((a) => a.message).join(' ; ')}${nouvellesAlertes.length > 3 ? ` et ${nouvellesAlertes.length - 3} autre(s)` : ''}.`);
+  }
   const { data: heures } = await db.from('saisies').select('created_by').eq('type', 'mo').eq('date', t.jour).eq('supprime', false);
   const { data: rapports } = await db.from('rapports').select('created_by').eq('date', t.jour).eq('supprime', false);
   const aHeures = new Set((heures ?? []).map((x) => x.created_by));
@@ -54,13 +78,16 @@ Deno.serve(async (req) => {
     else message = null;
     // Le responsable reçoit les échéances de la flotte avec (ou sans) le rappel des saisies.
     const admin = role.get(a.user_id) === 'admin';
-    if (!b.test && admin && flotte) message = message ? `${message}\n${flotte}` : flotte;
+    if (!b.test && admin) {
+      const extra = [...lignesAdmin, ...(flotte ? [flotte] : [])].join('\n');
+      if (extra) message = message ? `${message}\n${extra}` : extra;
+    }
     if (!message) { ignore++; continue; }
     // Un conducteur n'est concerné que par la flotte, pas par les heures ni les rapports.
     if (role.get(a.user_id) === 'conducteur' && !b.test) { ignore++; continue; }
     if (b.apercu) { apercu.push({ role: String(role.get(a.user_id)), message }); continue; }
     try {
-      await webpush.sendNotification(a.abonnement, JSON.stringify({ title: 'Chantiers RBTP65', body: message, url: admin && flotte && !b.test ? './flotte' : './' }), { TTL: 4 * 3600, urgency: 'normal' });
+      await webpush.sendNotification(a.abonnement, JSON.stringify({ title: 'Chantiers RBTP65', body: message, url: !admin || b.test ? './' : lignesAdmin.some((l) => l.includes('valider')) ? './validation' : lignesAdmin.length ? './recap' : flotte ? './flotte' : './' }), { TTL: 4 * 3600, urgency: 'normal' });
       envoye++;
     } catch (e) {
       const code = (e as { statusCode?: number }).statusCode;
@@ -68,5 +95,8 @@ Deno.serve(async (req) => {
       else console.error('envoi', code, (e as Error).message);
     }
   }
-  return rep({ jour: t.jour, envoye, retire, ignore, flotte, ...(b.apercu ? { apercu } : {}) });
+  // Alertes de budget marquées comme envoyées seulement si au moins un responsable a bien reçu la notification.
+  if (!b.apercu && !b.test && nouvellesAlertes.length && envoye > 0)
+    await db.from('alertes_envoyees').upsert(nouvellesAlertes.map((a) => ({ cle: a.cle, message: a.message })));
+  return rep({ jour: t.jour, envoye, retire, ignore, flotte, admin: lignesAdmin, ...(b.apercu ? { apercu } : {}) });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { comparer } from './budget';
 import type { Saisie } from './calc';
-import type { PosteBudget } from './store';
+import type { PosteBudget } from './calc';
 
 const postes: PosteBudget[] = [
   { cle: 'prod_mo', nom: "Main d'oeuvre", type: 'workforce', unite: 'h', qte: 28, prix: 40 },
@@ -34,5 +34,20 @@ describe('budget prévu / réel', () => {
     expect(c.heuresPrevues).toBe(28);
     // pelle dépassée (320 > 240), le reste au prévu, + 90 hors devis
     expect(c.margeProjetee).toBeCloseTo(6344.73 - (1120 + 320 + 242.55 + 240) - 90);
+  });
+});
+
+describe('alertes de dérapage', () => {
+  it('signale 80 %, dépassement des heures et marge', async () => {
+    const { alertesBudget } = await import('./budget');
+    const budget = [{ cle: 'mo', nom: 'MO', type: 'workforce' as const, unite: 'h', qte: 10, prix: 40 }];
+    const ch = [{ id: 'c', nom: 'Les Pins', statut: 'en cours', devis_id: 'q' }];
+    const h = (n: number) => ({ id: String(n), chantier_id: 'c', type: 'mo' as const, date: '2026-12-01', heures: n, taux: 40 });
+    const a = alertesBudget(ch, [{ id: 'q', montant_ht: 600, budget }], [h(8.5)]);
+    expect(a.map(x => x.cle)).toEqual(['conso80']);
+    const b = alertesBudget(ch, [{ id: 'q', montant_ht: 600, budget }], [h(14)]);
+    expect(b.map(x => x.cle)).toEqual(['conso100', 'heures', 'marge50']);
+    expect(b[0].message).toBe('Les Pins : budget dépassé (140 % du coût prévu, 560 € sur 400 €)');
+    expect(alertesBudget([{ ...ch[0], statut: 'terminé' }], [{ id: 'q', budget }], [h(12)])).toEqual([]);
   });
 });

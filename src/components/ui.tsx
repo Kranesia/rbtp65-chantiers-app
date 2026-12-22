@@ -116,7 +116,7 @@ export function Segments<T extends string>({ options, value, onChange }: {
 export function Case({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
     <View style={s.case}>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: C.acc, false: C.line }} thumbColor="#fff" />
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: C.acc, false: C.line }} thumbColor="#fff" {...({ activeThumbColor: '#fff' } as object)} />
       <Text style={{ fontSize: 16, color: C.ink }}>{label}</Text>
     </View>
   );

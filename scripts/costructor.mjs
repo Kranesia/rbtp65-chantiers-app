@@ -73,7 +73,10 @@ function charger() {
   const saisies = sql(`select id, chantier_id, date::text as date, data, supprime, created_at from public.saisies
     where type = 'mo' and created_at >= ${q(DEBUT)}`).map((r) => ({ ...r.data, id: r.id, chantier_id: r.chantier_id, date: r.date, supprime: r.supprime }));
   const envois = new Map(sql(`select * from public.costructor_envois`).map((r) => [r.saisie_id, r]));
-  return { chantiers: new Map(chantiers.map((c) => [c.id, c])), chantiersListe: chantiers, saisies, envois };
+  // Validation des heures (réglage du responsable, active par défaut) : seules les heures validées partent.
+  const reg = sql(`select data from public.reglages where id = 1`)[0]?.data ?? {};
+  const validation = reg.validationHeures !== false;
+  return { chantiers: new Map(chantiers.map((c) => [c.id, c])), chantiersListe: chantiers, saisies, envois, validation };
 }
 
 const nb2 = (n) => (Math.round((Number(n) || 0) * 100) / 100).toString().replace('.', ',');
@@ -104,10 +107,10 @@ export function prenomPropre(prenom, nom) {
   return local ? local[0].toUpperCase() + local.slice(1) : p;
 }
 
-function lignesInterim({ chantiers, saisies, envois }) {
+function lignesInterim({ chantiers, saisies, envois, validation = false }) {
   const parChantier = new Map();
   for (const s of saisies) {
-    if (s.statut !== 'Intérimaire' || s.supprime) continue;
+    if (s.statut !== 'Intérimaire' || s.supprime || (validation && !s.valide)) continue;
     const c = chantiers.get(s.chantier_id);
     if (!c || c.supprime) continue;
     if (!parChantier.has(c.id)) parChantier.set(c.id, []);
@@ -124,7 +127,7 @@ function lignesInterim({ chantiers, saisies, envois }) {
 }
 
 function plan() {
-  const { chantiers, chantiersListe, saisies, envois } = charger();
+  const { chantiers, chantiersListe, saisies, envois, validation } = charger();
   const appels = [];
   const avertissements = [];
 
@@ -140,6 +143,7 @@ function plan() {
   if (appels.length) return { appels, avertissements, suite: 'Après avoir relié les chantiers, relancer : node scripts/costructor.mjs plan' };
 
   // 2. Pointages des salariés.
+  let enAttente = 0;
   for (const s of saisies) {
     if (s.statut === 'Intérimaire') continue;
     const e = envois.get(s.id);
@@ -153,6 +157,7 @@ function plan() {
       });
       continue;
     }
+    if (validation && !s.valide) { enAttente++; continue; }
     if (!s.costructor_user) { if (!e) avertissements.push(`${s.salarie ?? '?'} le ${jjmm(s.date)} : salarié absent de Costructor, heures non envoyées.`); continue; }
     if (!c.costructor_id) { avertissements.push(`${c.nom} : chantier pas encore relié à Costructor.`); continue; }
     const voulus = pointagesVoulus(s, c);
@@ -176,7 +181,9 @@ function plan() {
   }
 
   // 3. Intérimaires : heures manuelles du chantier (workingTime), une ligne par saisie.
-  for (const [cid, lignes] of lignesInterim({ chantiers, saisies, envois })) {
+  enAttente += saisies.filter((s) => s.statut === 'Intérimaire' && !s.supprime && validation && !s.valide).length;
+  if (enAttente) avertissements.push(`${enAttente} saisie${enAttente > 1 ? 's' : ''} d'heures en attente de validation par le responsable (non envoyée${enAttente > 1 ? 's' : ''}).`);
+  for (const [cid, lignes] of lignesInterim({ chantiers, saisies, envois, validation })) {
     const c = chantiers.get(cid);
     if (!c?.costructor_id) { if (lignes.length) avertissements.push(`${c?.nom ?? cid} : chantier pas encore relié, intérim non envoyé.`); continue; }
     if (envois.get('interim:' + cid)?.empreinte === empreinte(lignes)) continue;

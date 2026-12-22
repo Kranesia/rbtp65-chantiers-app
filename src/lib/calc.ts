@@ -3,6 +3,9 @@
 
 export type TypeSaisie = 'mat' | 'mo' | 'loc';
 
+/** Poste du budget d'un devis Costructor (prix d'achat). */
+export type PosteBudget = { cle: string; nom: string; type: 'supply' | 'material' | 'workforce' | 'subcontract' | 'autre'; unite: string; qte: number; prix: number };
+
 export type Chantier = {
   id: string;
   nom: string;
@@ -36,6 +39,7 @@ export type Saisie = {
   materiel?: string; vehicule?: string; loueur?: string; duree?: number; lunite?: string; transport?: number; chauffeur?: boolean;
   note?: string;
   photos?: string[]; // chemins dans le stockage (ex. photo du bon de livraison)
+  valide?: { par: string; le: string }; // heures validées par le responsable (avant envoi à Costructor)
   updated_at?: string;
   supprime?: boolean;
 };
@@ -53,6 +57,7 @@ export type Reglages = {
   zones: Record<string, ZoneMontants>;
   agences: { nom: string; coef: number; email?: string }[];
   emailComptable?: string;
+  validationHeures?: boolean; // si vrai, seules les heures validées partent dans Costructor
 };
 
 // Zones des travaux publics, cercles concentriques à vol d'oiseau depuis le siège / dépôt.

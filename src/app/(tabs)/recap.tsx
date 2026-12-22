@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
+import { aValider } from '../../lib/validation';
 import { useData, useSelection } from '../../lib/store';
 import { cout, fmtEuro, fmtNum, num, ymd, type Saisie } from '../../lib/calc';
 import { Bouton, C, Carte, Ecran, Ligne, Note, Segments, Titre } from '../../components/ui';
@@ -53,6 +54,7 @@ export default function Recap() {
   const { cur } = useSelection();
   const { profil } = useData();
   const [p, setP] = useState<Periode>('all');
+  const nbAValider = aValider(saisies).length;
   const l = useMemo(() => { const [a, b] = bornes(p); return saisies.filter(e => (!cur || e.chantier_id === cur) && e.date >= a && e.date <= b); }, [saisies, cur, p]);
   const parType = (t: Saisie['type']) => l.filter(e => e.type === t);
   const somme = (t: Saisie['type']) => parType(t).reduce((s, e) => s + cout(e), 0);
@@ -64,6 +66,7 @@ export default function Recap() {
     <Ecran>
       <EnTete />
       <Bouton titre="Relevé d'heures intérimaires (par semaine)" onPress={() => router.push('/releve')} />
+      {profil?.role === 'admin' ? <Bouton type={nbAValider ? 'principal' : 'normal'} titre={nbAValider ? `Heures à valider (${nbAValider})` : 'Validation des heures'} onPress={() => router.push('/validation')} /> : null}
       {profil?.role === 'admin' ? <Bouton titre="Récap mensuel pour la paie" onPress={() => router.push('/paie')} /> : null}
       {cur ? <BudgetChantier chantierId={cur} /> : null}
       <Segments value={p} onChange={setP} options={[{ value: 'all', label: 'Tout' }, { value: 'week', label: 'Semaine' }, { value: 'month', label: 'Mois' }, { value: 'last', label: 'M-1' }]} />

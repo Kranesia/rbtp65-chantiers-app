@@ -13,6 +13,7 @@ import { REGLAGES_DEFAUT, num, type Article, type Chantier, type Reglages, type 
 import type { Commande, Fournisseur } from './commande';
 import type { Rapport } from './rapport';
 import type { Evenement, Vehicule } from './flotte';
+import { avecValidation } from './validation';
 
 type Table = 'chantiers' | 'saisies' | 'reglages' | 'commandes' | 'rapports' | 'signatures' | 'flotte' | 'flotte_journal' | 'flotte_couts';
 type Op = { table: Table; id: string; row: Record<string, unknown> };
@@ -64,7 +65,8 @@ export type Signature = { id: string; nom: string; agence: string; semaine: stri
 const versLigneSignature = (x: Signature) => { const { id, supprime, updated_at: _u, ...data } = x; return { id, data, supprime: Boolean(supprime) }; };
 const depuisLigneSignature = (r: any): Signature => ({ ...(r.data ?? {}), id: r.id, updated_at: r.updated_at, supprime: r.supprime });
 export type Devis = { id: string; numero: string; client?: string; objet?: string; montant_ht?: number; statut?: string; emis_le?: string; budget?: PosteBudget[] | null; budget_maj?: string };
-export type PosteBudget = { cle: string; nom: string; type: 'supply' | 'material' | 'workforce' | 'subcontract' | 'autre'; unite: string; qte: number; prix: number };
+export type { PosteBudget } from './calc';
+import type { PosteBudget } from './calc';
 type TableLue = 'chantiers' | 'saisies' | 'catalogue' | 'costructor_equipe' | 'commandes' | 'costructor_fournisseurs' | 'rapports' | 'costructor_devis' | 'signatures' | 'flotte' | 'flotte_journal' | 'flotte_couts';
 const CLES: Record<TableLue, keyof Etat> = { chantiers: 'chantiers', saisies: 'saisies', catalogue: 'catalogue', costructor_equipe: 'equipe', commandes: 'commandes', costructor_fournisseurs: 'fournisseurs', rapports: 'rapports', costructor_devis: 'devis', signatures: 'signatures', flotte: 'flotte', flotte_journal: 'journalFlotte', flotte_couts: 'coutsFlotte' };
 // Le coût par jour va dans flotte_couts (illisible pour un conducteur), jamais dans la fiche.
@@ -240,7 +242,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     synchroniser();
   }, [maj, synchroniser]);
 
-  const enregistrerSaisie = useCallback((s: Saisie) => {
+  const enregistrerSaisie = useCallback((brute: Saisie) => {
+    // Heures : validées d'office si c'est le responsable, à revalider si un chef modifie une saisie validée.
+    const s = avecValidation(brute, ref.current.saisies[brute.id], ref.current.profil);
     maj(e => ({ ...e, saisies: { ...e.saisies, [s.id]: s } }));
     enFile({ table: 'saisies', id: s.id, row: versLigneSaisie(s) });
   }, [maj, enFile]);
