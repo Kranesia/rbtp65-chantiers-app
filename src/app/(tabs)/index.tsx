@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Text } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useData, useSelection, nouvelId } from '../../lib/store';
 import {
   cout, fmtDate, fmtEuro, fmtNum, heuresTravaillees, montantsZone, num, panierDu, today, zoneLabel, zoneOf,
@@ -30,7 +30,7 @@ const nomMembre = (m: { prenom: string; nom: string }) => `${m.prenom} ${m.nom}`
 const str = (v: unknown) => (v == null ? '' : typeof v === 'number' ? String(v).replace('.', ',') : String(v));
 
 export default function Saisir() {
-  const { saisies, chantiers, catalogue, equipe, reglages, flotte, enregistrerSaisie } = useData();
+  const { saisies, chantiers, catalogue, equipe, reglages, flotte, profil, enregistrerSaisie } = useData();
   const { cur } = useSelection();
   const { edit } = useLocalSearchParams<{ edit?: string }>();
   const [type, setType] = useState<TypeSaisie>('mat');
@@ -136,6 +136,7 @@ export default function Saisir() {
   const montant = cout(saisie);
   const m = montantsZone(reglages, zone);
 
+  if (profil?.role === 'conducteur') return <Redirect href="/flotte" />;
   return (
     <Ecran>
       <EnTete tous={false} />

@@ -27,7 +27,8 @@ Deno.serve(async (req) => {
     const email = String(b.email ?? '').trim().toLowerCase();
     const nom = String(b.nom ?? '').trim();
     const mdp = String(b.motDePasse ?? '');
-    const role = b.role === 'admin' ? 'admin' : 'chef';
+    const ROLES = ['admin', 'chef', 'conducteur'];
+    const role = ROLES.includes(b.role) ? b.role : 'chef';
 
     switch (b.action) {
       case 'liste': {
@@ -56,9 +57,9 @@ Deno.serve(async (req) => {
         if (!id) return rep({ erreur: 'Compte manquant.' }, 400);
         const maj: Record<string, unknown> = {};
         if (typeof b.nom === 'string' && b.nom.trim()) maj.nom = b.nom.trim();
-        if (b.role === 'admin' || b.role === 'chef') maj.role = b.role;
+        if (ROLES.includes(b.role)) maj.role = b.role;
         if (typeof b.actif === 'boolean') maj.actif = b.actif;
-        if (id === user.id && (maj.role === 'chef' || maj.actif === false))
+        if (id === user.id && ((maj.role && maj.role !== 'admin') || maj.actif === false))
           return rep({ erreur: 'Vous ne pouvez pas retirer vos propres droits d\'administrateur.' }, 400);
         if (Object.keys(maj).length) {
           const { error } = await admin.from('profils').update(maj).eq('id', id);

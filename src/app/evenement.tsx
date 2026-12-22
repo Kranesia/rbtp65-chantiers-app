@@ -77,7 +77,7 @@ export default function EcranEvenement() {
           {e.type !== 'plein' && e.type !== 'releve' && (
             <Champ label="Montant (€ HT)" clavier="decimal-pad" value={txt.montant} onChangeText={x => setTxt(t => ({ ...t, montant: x }))} placeholder={e.type === 'panne' ? 'Si déjà connu' : undefined} />
           )}
-          <Choix label="Chantier" value={e.chantier_id ?? ''} options={chantiersOpt} onChange={x => set('chantier_id', x || null)} recherche />
+          {chantiers.length > 0 && <Choix label="Chantier" value={e.chantier_id ?? ''} options={chantiersOpt} onChange={x => set('chantier_id', x || null)} recherche />}
           <Champ label={e.type === 'panne' ? 'Que se passe-t-il ?' : 'Note'} requis={e.type === 'panne'} multiline value={e.note ?? ''} onChangeText={x => set('note', x)}
             placeholder={e.type === 'panne' ? 'Ex. fuite hydraulique sur le vérin du bras, engin à l\'arrêt' : e.type === 'entretien' ? 'Ex. vidange + filtres, garage X' : undefined} />
           {e.type === 'panne' && <Case label="Panne réglée" value={Boolean(e.resolu)} onChange={x => set('resolu', x)} />}

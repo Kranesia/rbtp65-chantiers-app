@@ -2,7 +2,7 @@
 import { supabase } from './supabase';
 
 export type Compte = {
-  id: string; email: string; nom: string; role: 'admin' | 'chef'; actif: boolean;
+  id: string; email: string; nom: string; role: 'admin' | 'chef' | 'conducteur'; actif: boolean;
   derniereConnexion: string | null; cree: string; moi: boolean;
 };
 

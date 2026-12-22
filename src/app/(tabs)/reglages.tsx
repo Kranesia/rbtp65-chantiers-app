@@ -103,11 +103,11 @@ export default function ReglagesEcran() {
     <Ecran>
       <Carte>
         <Titre>Mon compte</Titre>
-        <Note>Connecté : {profil?.nom ?? '…'} (chef de chantier). Les réglages de l'entreprise sont gérés par le responsable.</Note>
+        <Note>Connecté : {profil?.nom ?? '…'} ({profil?.role === 'conducteur' ? 'conducteur' : 'chef de chantier'}). Les réglages de l'entreprise sont gérés par le responsable.</Note>
         <Bouton titre="Se déconnecter" onPress={deconnexion} />
         <Bouton petit titre="Politique de confidentialité" onPress={ouvrirConfidentialite} />
       </Carte>
-      <Rappel />
+      {profil?.role !== 'conducteur' && <Rappel />}
       <MonMotDePasse />
     </Ecran>
   );

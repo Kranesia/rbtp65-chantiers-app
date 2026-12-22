@@ -7,8 +7,14 @@ import { useData } from '../lib/store';
 import { appelComptes, messageAcces, motDePasseProvisoire, type Compte } from '../lib/comptes';
 import { Bouton, C, Carte, Champ, Ecran, Info, Ligne, Note, Segments, Titre } from '../components/ui';
 
-type Role = 'chef' | 'admin';
-const ROLES: { value: Role; label: string }[] = [{ value: 'chef', label: 'Chef de chantier' }, { value: 'admin', label: 'Responsable' }];
+type Role = 'chef' | 'conducteur' | 'admin';
+const ROLES: { value: Role; label: string }[] = [{ value: 'chef', label: 'Chef de chantier' }, { value: 'conducteur', label: 'Conducteur' }, { value: 'admin', label: 'Responsable' }];
+const LIBELLE: Record<Role, string> = { chef: 'Chef de chantier', conducteur: 'Conducteur (flotte)', admin: 'Responsable' };
+const AIDE: Record<Role, string> = {
+  admin: 'Responsable : accès complet, réglages et gestion des comptes.',
+  chef: 'Chef de chantier : chantiers, saisies, journal, récap et flotte.',
+  conducteur: 'Conducteur : flotte seulement. Il voit les véhicules et note les pleins, relevés et pannes. Il ne voit ni les chantiers, ni les heures, ni les prix.',
+};
 
 async function partager(texte: string) {
   if (Platform.OS === 'web') {
@@ -96,7 +102,7 @@ function Ajout({ onCree }: { onCree: () => void }) {
         <Bouton petit titre="Générer" onPress={() => setMdp(motDePasseProvisoire())} />
       </Ligne>
       <Segments options={ROLES} value={role} onChange={setRole} />
-      <Note>{role === 'admin' ? 'Responsable : accès complet, réglages et gestion des comptes.' : 'Chef de chantier : chantiers, saisies, journal et récap.'}</Note>
+      <Note>{AIDE[role]}</Note>
       <Bouton type="principal" titre={envoi ? 'Création…' : 'Créer le compte'} onPress={creer} disabled={envoi} />
       {msg ? <Text style={{ color: C.err, fontSize: 15 }}>{msg}</Text> : null}
       {cree ? (
@@ -132,7 +138,7 @@ function FicheCompte({ compte: c, onChange }: { compte: Compte; onChange: () => 
       <View>
         <Text style={{ fontSize: 17, fontWeight: '700', color: C.ink }}>
           {c.nom || c.email}{c.moi ? ' (vous)' : ''}{'  '}
-          <Text style={{ fontSize: 13, color: c.role === 'admin' ? C.acc : C.mute }}>{c.role === 'admin' ? 'Responsable' : 'Chef de chantier'}</Text>
+          <Text style={{ fontSize: 13, color: c.role === 'admin' ? C.acc : C.mute }}>{LIBELLE[c.role] ?? c.role}</Text>
           {!c.actif ? <Text style={{ fontSize: 13, color: C.err }}>  · désactivé</Text> : null}
         </Text>
         <Text selectable style={{ color: C.mute, fontSize: 14 }}>{c.email}</Text>

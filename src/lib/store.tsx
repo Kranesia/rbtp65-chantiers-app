@@ -16,7 +16,7 @@ import type { Evenement, Vehicule } from './flotte';
 
 type Table = 'chantiers' | 'saisies' | 'reglages' | 'commandes' | 'rapports' | 'signatures' | 'flotte' | 'flotte_journal';
 type Op = { table: Table; id: string; row: Record<string, unknown> };
-type Profil = { nom: string; role: 'admin' | 'chef'; actif: boolean };
+type Profil = { nom: string; role: 'admin' | 'chef' | 'conducteur'; actif: boolean };
 export type Membre = { id: string; prenom: string; nom: string; role?: string };
 
 type Etat = {
@@ -180,6 +180,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         if (data.length < 1000) return;
       }
     };
+    // Un conducteur n'a accès qu'à la flotte (la base refuse le reste de toute façon).
+    if (ref.current.profil?.role === 'conducteur') { await tirer('flotte'); await tirer('flotte_journal'); return; }
     await tirer('chantiers');
     await tirer('saisies');
     await tirer('catalogue');
