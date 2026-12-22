@@ -1,6 +1,10 @@
 // Gestion de la flotte : fiches véhicules / engins, carnet de bord, échéances et alertes.
-// Aucune dépendance React Native ici, pour pouvoir tester simplement.
-import { num } from './calc';
+// Aucune dépendance : ce fichier sert aussi au rappel de 16 h 30 côté serveur (supabase/functions/rappel).
+
+const num = (v: unknown): number => {
+  const x = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.'));
+  return Number.isFinite(x) ? x : 0;
+};
 
 export const CATEGORIES = ['Utilitaire', 'Camion', 'Engin', 'Remorque', 'Petit matériel'] as const;
 export type Categorie = typeof CATEGORIES[number];
@@ -83,6 +87,8 @@ export type Alerte = {
   etat: 'depasse' | 'bientot';
   detail: string;
   tri: number; // plus petit = plus urgent
+  jours?: number; // jours restants avant une échéance datée (négatif = dépassée)
+  date?: string;  // date de la panne signalée
 };
 
 /** Échéances dépassées ou à moins de 30 jours (ou 1 000 km / 50 h), et pannes non résolues. */
@@ -94,8 +100,8 @@ export function alertes(vehicules: Vehicule[], journal: Evenement[], auj: string
       const d = v.echeances?.[ech.cle];
       if (!d) continue;
       const n = jours(auj, d);
-      if (n < 0) res.push({ vehicule: v, cle: ech.cle, libelle: ech.libelle, etat: 'depasse', detail: `dépassé depuis ${-n} jour${n < -1 ? 's' : ''}`, tri: n });
-      else if (n <= SEUIL_JOURS) res.push({ vehicule: v, cle: ech.cle, libelle: ech.libelle, etat: 'bientot', detail: n === 0 ? "aujourd'hui" : `dans ${n} jour${n > 1 ? 's' : ''}`, tri: n });
+      if (n < 0) res.push({ vehicule: v, cle: ech.cle, libelle: ech.libelle, etat: 'depasse', detail: `dépassé depuis ${-n} jour${n < -1 ? 's' : ''}`, tri: n, jours: n });
+      else if (n <= SEUIL_JOURS) res.push({ vehicule: v, cle: ech.cle, libelle: ech.libelle, etat: 'bientot', detail: n === 0 ? "aujourd'hui" : `dans ${n} jour${n > 1 ? 's' : ''}`, tri: n, jours: n });
     }
     if (v.entretienCompteur) {
       const c = compteurActuel(v, journal);
@@ -108,7 +114,7 @@ export function alertes(vehicules: Vehicule[], journal: Evenement[], auj: string
     }
     for (const e of journal) {
       if (e.vehicule_id === v.id && e.type === 'panne' && !e.resolu) {
-        res.push({ vehicule: v, cle: 'panne', libelle: 'Panne signalée', etat: 'depasse', detail: e.note?.trim() || `le ${e.date.split('-').reverse().join('/')}`, tri: -1000 });
+        res.push({ vehicule: v, cle: 'panne', libelle: 'Panne signalée', etat: 'depasse', detail: e.note?.trim() || `le ${e.date.split('-').reverse().join('/')}`, tri: -1000, date: e.date });
       }
     }
   }
@@ -152,3 +158,30 @@ export function prochaineEcheance(v: Vehicule): { libelle: string; date: string 
 }
 
 export const LOUEUR_PARC = 'RBTP65 (parc)';
+
+/** Jours où une échéance à venir est rappelée : 30, 15, 7, 3 et 1 jour(s) avant, puis le jour même. */
+export const PALIERS = [30, 15, 7, 3, 1, 0];
+
+/**
+ * Ligne « flotte » du rappel de 16 h 30, ou null s'il n'y a rien de neuf.
+ * Pour ne pas répéter la même chose tous les jours :
+ * - une échéance à venir est rappelée seulement aux paliers (30, 15, 7, 3, 1 jour(s) avant, et le jour même) ;
+ * - une panne est signalée le jour où elle est notée ;
+ * - le lundi, récapitulatif de tout ce qui est dépassé, des pannes en cours et des révisions proches.
+ */
+export function messageFlotte(liste: Alerte[], auj: string, lundi: boolean): string | null {
+  const retenues = liste.filter(a => {
+    if (a.cle === 'panne') return lundi || a.date === auj;
+    if (a.jours == null) return lundi; // révision au compteur
+    if (a.jours < 0) return lundi;
+    return PALIERS.includes(a.jours);
+  });
+  if (!retenues.length) return null;
+  const court = (a: Alerte) => a.cle === 'panne'
+    ? `${a.vehicule.nom} en panne${a.date === auj ? ' (signalée aujourd\'hui)' : ''}`
+    : `${a.vehicule.nom} : ${a.libelle} ${a.detail}`;
+  const max = 3;
+  const lignes = retenues.slice(0, max).map(court);
+  if (retenues.length > max) lignes.push(`et ${retenues.length - max} autre${retenues.length - max > 1 ? 's' : ''}`);
+  return `Flotte : ${lignes.join(' ; ')}.`;
+}

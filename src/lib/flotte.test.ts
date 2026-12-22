@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alertes, compteurActuel, consommation, couts, prochaineEcheance, type Evenement, type Vehicule } from './flotte';
+import { alertes, messageFlotte, compteurActuel, consommation, couts, prochaineEcheance, type Evenement, type Vehicule } from './flotte';
 
 const master: Vehicule = { id: 'v1', nom: 'Master benne', categorie: 'Utilitaire', compteur: 'km', compteurInitial: 80000, echeances: { ct: '2027-01-10', assurance: '2026-12-01' }, entretienCompteur: 90000, actif: true };
 const pelle: Vehicule = { id: 'v2', nom: 'Pelle 8 t', categorie: 'Engin', compteur: 'h', echeances: { vgp: '2027-06-01' }, actif: true };
@@ -46,5 +46,19 @@ describe('flotte', () => {
 
   it('donne la prochaine échéance', () => {
     expect(prochaineEcheance(master)).toEqual({ libelle: 'Assurance', date: '2026-12-01' });
+  });
+
+  it('rappel de 16 h 30 : paliers, pannes du jour, récap du lundi', () => {
+    const j = [ev({ type: 'releve', compteur: 89500 }), ev({ vehicule_id: 'v2', type: 'panne', date: '2026-12-22', note: 'Fuite' })];
+    const pel = { ...pelle, echeances: { vgp: '2026-12-29' } }; // dans 7 jours
+    const a = alertes([master, pel], j, '2026-12-22');
+    // mardi : panne du jour + VGP à 7 jours ; l'assurance dépassée et le CT à 19 jours attendent
+    expect(messageFlotte(a, '2026-12-22', false)).toBe("Flotte : Pelle 8 t en panne (signalée aujourd'hui) ; Pelle 8 t : VGP dans 7 jours.");
+    // le lendemain, la panne n'est plus nouvelle et la VGP est à 6 jours : rien
+    expect(messageFlotte(alertes([master, pel], j, '2026-12-23'), '2026-12-23', false)).toBeNull();
+    // lundi : tout le récapitulatif
+    const l = messageFlotte(alertes([master, pel], j, '2026-12-28'), '2026-12-28', true)!;
+    expect(l.startsWith('Flotte : Pelle 8 t en panne ; Master benne : Assurance dépassé depuis 27 jours')).toBe(true);
+    expect(l).toContain('et 1 autre');
   });
 });

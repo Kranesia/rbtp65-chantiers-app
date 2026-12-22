@@ -3,13 +3,13 @@ import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import { ouvrirConfidentialite } from '../../lib/liens';
-import { activerRappel, desactiverRappel, rappelActif, rappelPossible, RAPPEL_TEXTE } from '../../lib/rappel';
+import { activerRappel, desactiverRappel, rappelActif, rappelPossible, RAPPEL_TEXTE, RAPPEL_TEXTE_ADMIN } from '../../lib/rappel';
 import { useData } from '../../lib/store';
 import { BAREME_TP_OCCITANIE_2026, num, ZONES, type Reglages } from '../../lib/calc';
 import { trouverCommune } from '../../lib/communes';
 import { Bouton, C, Carte, Case, Champ, Ecran, Ligne, Note, Titre } from '../../components/ui';
 
-function Rappel() {
+function Rappel({ admin }: { admin?: boolean }) {
   const [actif, setActif] = useState(false);
   const [msg, setMsg] = useState<string>();
   const [occupe, setOccupe] = useState(false);
@@ -26,7 +26,7 @@ function Rappel() {
   return (
     <Carte>
       <Titre>Rappel à 16 h 30</Titre>
-      <Note>{RAPPEL_TEXTE}</Note>
+      <Note>{admin ? RAPPEL_TEXTE_ADMIN : RAPPEL_TEXTE}</Note>
       {possible.ok ? <Case label={occupe ? 'Patientez…' : 'Activer le rappel sur ce téléphone'} value={actif} onChange={v => { if (!occupe) changer(v); }} />
         : <Text style={{ fontSize: 15, color: C.err }}>{possible.raison}</Text>}
       {msg ? <Text style={{ fontSize: 15, color: /impossible|refusées|Ajoutez|indisponibles/.test(msg) ? C.err : C.ink }}>{msg}</Text> : null}
@@ -166,7 +166,7 @@ export default function ReglagesEcran() {
         <Bouton titre="Se déconnecter" onPress={deconnexion} />
         <Bouton petit titre="Politique de confidentialité" onPress={ouvrirConfidentialite} />
       </Carte>
-      <Rappel />
+      <Rappel admin />
       <MonMotDePasse />
     </Ecran>
   );

@@ -49,3 +49,4 @@ export async function desactiverRappel(): Promise<void> {
 }
 
 export const RAPPEL_TEXTE = 'Notification à 16 h 30 en semaine si les heures du jour ou le rapport de chantier ne sont pas saisis.';
+export const RAPPEL_TEXTE_ADMIN = RAPPEL_TEXTE + ' Vous y recevez aussi les échéances de la flotte : 30, 15, 7, 3 et 1 jour(s) avant, le jour même, les pannes signalées dans la journée, et chaque lundi un récapitulatif de ce qui est en retard.';

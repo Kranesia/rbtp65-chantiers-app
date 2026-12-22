@@ -1,8 +1,10 @@
 // Fonction « rappel » : chaque jour de semaine à 16 h 30 (heure de Paris), notifie les personnes abonnées
 // qui n'ont pas encore saisi les heures du jour ou le rapport de chantier.
-// Appelée par pg_cron (en-tête x-rappel = secret). { "force": true } envoie hors horaire (essai) ; { "test": true } envoie un message d'essai.
+// Le responsable reçoit en plus les échéances de la flotte (même calcul que l'onglet Flotte de l'application).
+// Appelée par pg_cron (en-tête x-rappel = secret). { "apercu": true } calcule les messages sans rien envoyer. { "force": true } envoie hors horaire (essai) ; { "test": true } envoie un message d'essai.
 import webpush from 'npm:web-push@3.6.7';
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { alertes, messageFlotte, type Evenement, type Vehicule } from '../../../src/lib/flotte.ts';
 
 const rep = (corps: unknown, status = 200) => new Response(JSON.stringify(corps), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -10,26 +12,38 @@ function maintenantParis() {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short', hour12: false,
   }).formatToParts(new Date()).map((x) => [x.type, x.value]));
-  return { jour: `${p.year}-${p.month}-${p.day}`, heure: Number(p.hour), semaine: !['Sat', 'Sun'].includes(p.weekday) };
+  return { jour: `${p.year}-${p.month}-${p.day}`, heure: Number(p.hour), semaine: !['Sat', 'Sun'].includes(p.weekday), lundi: p.weekday === 'Mon' };
 }
 
 Deno.serve(async (req) => {
   if (req.headers.get('x-rappel') !== Deno.env.get('RAPPEL_SECRET')) return rep({ erreur: 'non autorisé' }, 401);
   const b = await req.json().catch(() => ({}));
   const t = maintenantParis();
-  if (!b.force && !b.test && (!t.semaine || t.heure !== 16)) return rep({ envoye: 0, raison: `hors horaire (${t.heure} h à Paris)` });
+  if (!b.force && !b.test && !b.apercu && (!t.semaine || t.heure !== 16)) return rep({ envoye: 0, raison: `hors horaire (${t.heure} h à Paris)` });
 
   webpush.setVapidDetails(Deno.env.get('VAPID_CONTACT')!, Deno.env.get('VAPID_PUBLIC_KEY')!, Deno.env.get('VAPID_PRIVATE_KEY')!);
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
   const { data: abonnements } = await db.from('push_abonnements').select('endpoint, user_id, abonnement');
-  const { data: profils } = await db.from('profils').select('id, actif');
+  const { data: profils } = await db.from('profils').select('id, actif, role');
   const actifs = new Set((profils ?? []).filter((p) => p.actif).map((p) => p.id));
+  const role = new Map((profils ?? []).map((p) => [p.id, p.role]));
+
+  // Échéances de la flotte, pour le responsable : { lundi: true } force le récapitulatif du lundi (essai).
+  let flotte: string | null = null;
+  if ((abonnements ?? []).some((a) => role.get(a.user_id) === 'admin')) {
+    const { data: fv } = await db.from('flotte').select('id, data').eq('supprime', false);
+    const { data: fj } = await db.from('flotte_journal').select('id, vehicule_id, date, data').eq('supprime', false);
+    const vehicules = (fv ?? []).map((r) => ({ echeances: {}, actif: true, ...r.data, id: r.id }) as Vehicule);
+    const journal = (fj ?? []).map((r) => ({ ...r.data, id: r.id, vehicule_id: r.vehicule_id, date: r.date }) as Evenement);
+    flotte = messageFlotte(alertes(vehicules, journal, t.jour), t.jour, t.lundi || Boolean(b.lundi));
+  }
   const { data: heures } = await db.from('saisies').select('created_by').eq('type', 'mo').eq('date', t.jour).eq('supprime', false);
   const { data: rapports } = await db.from('rapports').select('created_by').eq('date', t.jour).eq('supprime', false);
   const aHeures = new Set((heures ?? []).map((x) => x.created_by));
   const aRapport = new Set((rapports ?? []).map((x) => x.created_by));
 
   let envoye = 0, retire = 0, ignore = 0;
+  const apercu: { role: string; message: string }[] = [];
   for (const a of abonnements ?? []) {
     if (!actifs.has(a.user_id)) { ignore++; continue; }
     let message: string | null;
@@ -38,9 +52,15 @@ Deno.serve(async (req) => {
     else if (!aHeures.has(a.user_id)) message = 'Pense à saisir les heures du jour.';
     else if (!aRapport.has(a.user_id)) message = 'Heures saisies, merci ! Pense au rapport de chantier du jour.';
     else message = null;
+    // Le responsable reçoit les échéances de la flotte avec (ou sans) le rappel des saisies.
+    const admin = role.get(a.user_id) === 'admin';
+    if (!b.test && admin && flotte) message = message ? `${message}\n${flotte}` : flotte;
     if (!message) { ignore++; continue; }
+    // Un conducteur n'est concerné que par la flotte, pas par les heures ni les rapports.
+    if (role.get(a.user_id) === 'conducteur' && !b.test) { ignore++; continue; }
+    if (b.apercu) { apercu.push({ role: String(role.get(a.user_id)), message }); continue; }
     try {
-      await webpush.sendNotification(a.abonnement, JSON.stringify({ title: 'Chantiers RBTP65', body: message, url: './' }), { TTL: 4 * 3600, urgency: 'normal' });
+      await webpush.sendNotification(a.abonnement, JSON.stringify({ title: 'Chantiers RBTP65', body: message, url: admin && flotte && !b.test ? './flotte' : './' }), { TTL: 4 * 3600, urgency: 'normal' });
       envoye++;
     } catch (e) {
       const code = (e as { statusCode?: number }).statusCode;
@@ -48,5 +68,5 @@ Deno.serve(async (req) => {
       else console.error('envoi', code, (e as Error).message);
     }
   }
-  return rep({ jour: t.jour, envoye, retire, ignore });
+  return rep({ jour: t.jour, envoye, retire, ignore, flotte, ...(b.apercu ? { apercu } : {}) });
 });
