@@ -6,7 +6,7 @@ import { STYLE_ENTETE } from '../components/entete';
 import { nouvelId, useData } from '../lib/store';
 import { fmtDate, fmtEuro, fmtNum, num, today } from '../lib/calc';
 import {
-  CATEGORIES, ECHEANCES, EVENEMENTS, alertes, compteurActuel, consommation, couts, unite,
+  CATEGORIES, ECHEANCES, EVENEMENTS, alertes, compteurActuel, consommation, couts, rentabilite, unite,
   type Categorie, type Vehicule,
 } from '../lib/flotte';
 import { Bouton, C, Carte, Case, Champ, ChampDate, Choix, Ecran, Info, Ligne, Note, Segments, Titre, s } from '../components/ui';
@@ -15,7 +15,7 @@ const str = (v: unknown) => (v == null ? '' : String(v));
 
 export default function EcranVehicule() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { flotte, journalFlotte, chantiers, profil, enregistrerVehicule, supprimerVehicule } = useData();
+  const { flotte, journalFlotte, chantiers, saisies, profil, enregistrerVehicule, supprimerVehicule } = useData();
   const admin = profil?.role === 'admin';
   const existant = flotte.find(v => v.id === id);
   const initial = useMemo<Vehicule>(() => existant ?? {
@@ -23,7 +23,7 @@ export default function EcranVehicule() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [v, setV] = useState<Vehicule>(initial);
   const [txt, setTxt] = useState<Record<string, string>>({
-    compteurInitial: str(initial.compteurInitial), coutJour: str(initial.coutJour), annee: str(initial.annee), entretienCompteur: str(initial.entretienCompteur),
+    compteurInitial: str(initial.compteurInitial), coutJour: str(initial.coutJour), coutFixeAn: str(initial.coutFixeAn), annee: str(initial.annee), entretienCompteur: str(initial.entretienCompteur),
   });
   const [msg, setMsg] = useState<string>();
   const [confirmer, setConfirmer] = useState(false);
@@ -43,7 +43,7 @@ export default function EcranVehicule() {
   const enregistrer = () => {
     if (!v.nom.trim()) { setMsg('Donnez un nom au véhicule (ex. « Master benne », « Pelle 8 t »).'); return; }
     const n = (k: string) => (txt[k]?.trim() ? num(txt[k]) : undefined);
-    enregistrerVehicule({ ...v, nom: v.nom.trim(), compteurInitial: n('compteurInitial'), coutJour: n('coutJour'), annee: n('annee'), entretienCompteur: n('entretienCompteur') });
+    enregistrerVehicule({ ...v, nom: v.nom.trim(), compteurInitial: n('compteurInitial'), coutJour: n('coutJour'), coutFixeAn: n('coutFixeAn'), annee: n('annee'), entretienCompteur: n('entretienCompteur') });
     setMsg('Fiche enregistrée.');
     if (!existant) router.back(); else setModif(false);
   };
@@ -74,6 +74,26 @@ export default function EcranVehicule() {
           </Carte>
         )}
 
+        {admin && existant && !modif && (() => {
+          const r = rentabilite(existant, journalFlotte, saisies, `${an}-01-01`, today());
+          const sous = r.coutReelJour != null && v.coutJour != null && r.coutReelJour > v.coutJour;
+          const peu = r.utilisation != null && r.utilisation < 0.5;
+          return (
+            <Carte style={{ gap: 6 }}>
+              <Titre>Rentabilité {an}</Titre>
+              <Ligne style={{ gap: 18 }}>
+                <View><Note>Imputé aux chantiers</Note><Text style={st.chiffre}>{fmtEuro(r.recettes)}</Text><Note>{fmtNum(r.jours, 1)} jour{r.jours > 1 ? 's' : ''}</Note></View>
+                <View><Note>Coût réel</Note><Text style={st.chiffre}>{fmtEuro(r.depenses)}</Text><Note>carb. {fmtEuro(r.carburant)} · entr. {fmtEuro(r.entretien)}{r.fixe ? ` · fixe ${fmtEuro(r.fixe)}` : ''}</Note></View>
+                <View><Note>Résultat</Note><Text style={[st.chiffre, { color: r.resultat >= 0 ? '#2e7d32' : C.err }]}>{fmtEuro(r.resultat)}</Text></View>
+              </Ligne>
+              {r.utilisation != null ? <Note>Utilisation : {Math.round(r.utilisation * 100)} % des jours ouvrés depuis le 1er janvier.</Note> : null}
+              {r.coutReelJour != null ? <Text style={{ fontSize: 15, color: sous ? C.err : C.ink }}>Coût réel : {fmtEuro(r.coutReelJour)} par jour imputé{v.coutJour ? ` (imputé ${fmtEuro(v.coutJour)} / jour)` : ''}.{sous ? (peu ? ' Il tourne peu : chaque jour d\'utilisation porte une grosse part du coût fixe. Le louer à la demande pourrait revenir moins cher.' : ' Le coût imputé aux chantiers est trop bas.') : ''}</Text>
+                : <Note>Aucun jour imputé cette année : choisissez cet engin dans Saisir → Location pour l'imputer aux chantiers.</Note>}
+              {!v.coutFixeAn ? <Note>Ajoutez le coût fixe annuel sur la fiche (assurance, crédit-bail) pour un résultat complet.</Note> : null}
+            </Carte>
+          );
+        })()}
+
         {admin && modif && (
           <Carte>
             <Titre>{existant ? 'Modifier la fiche' : 'Nouveau véhicule ou engin'}</Titre>
@@ -94,6 +114,9 @@ export default function EcranVehicule() {
               <Champ label={`Compteur actuel (${u})`} clavier="decimal-pad" value={txt.compteurInitial} onChangeText={x => setTxt(t => ({ ...t, compteurInitial: x }))} />
               <Champ label="Coût imputé au chantier (€ HT / jour)" clavier="decimal-pad" value={txt.coutJour} onChangeText={x => setTxt(t => ({ ...t, coutJour: x }))} />
             </Ligne>
+            <Champ label="Coût fixe annuel (€ HT / an)" clavier="decimal-pad" value={txt.coutFixeAn} onChangeText={x => setTxt(t => ({ ...t, coutFixeAn: x }))}
+              placeholder="Assurance + crédit-bail ou amortissement" />
+            <Note>Coût par jour et coût fixe ne sont visibles que par vous (le coût par jour aussi par les chefs, pour la saisie Location).</Note>
             <Ligne>
               <Champ label="Conducteur habituel" value={v.conducteur ?? ''} onChangeText={x => set('conducteur', x)} />
               <Choix label="Affectation" value={v.chantier_id ?? ''} options={chantiersOpt} onChange={x => set('chantier_id', x || null)} recherche />

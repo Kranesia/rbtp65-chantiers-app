@@ -33,7 +33,7 @@ type Etat = {
   fournisseurs: Record<string, Fournisseur>;
   flotte: Record<string, Vehicule>;
   journalFlotte: Record<string, Evenement>;
-  coutsFlotte: Record<string, { id: string; cout_jour: number | null }>;
+  coutsFlotte: Record<string, { id: string; cout_jour: number | null; cout_fixe_an?: number | null }>;
   factures: Record<string, Facture>;
   reglages: Reglages;
   curseurs: Partial<Record<TableLue | 'reglages', string>>;
@@ -72,7 +72,7 @@ import type { PosteBudget } from './calc';
 type TableLue = 'chantiers' | 'saisies' | 'catalogue' | 'costructor_equipe' | 'commandes' | 'costructor_fournisseurs' | 'rapports' | 'costructor_devis' | 'signatures' | 'flotte' | 'flotte_journal' | 'flotte_couts' | 'costructor_factures';
 const CLES: Record<TableLue, keyof Etat> = { chantiers: 'chantiers', saisies: 'saisies', catalogue: 'catalogue', costructor_equipe: 'equipe', commandes: 'commandes', costructor_fournisseurs: 'fournisseurs', rapports: 'rapports', costructor_devis: 'devis', signatures: 'signatures', flotte: 'flotte', flotte_journal: 'journalFlotte', flotte_couts: 'coutsFlotte', costructor_factures: 'factures' };
 // Le coût par jour va dans flotte_couts (illisible pour un conducteur), jamais dans la fiche.
-const versLigneVehicule = (v: Vehicule) => { const { id, supprime, updated_at: _u, coutJour: _c, ...data } = v; return { id, data, supprime: Boolean(supprime) }; };
+const versLigneVehicule = (v: Vehicule) => { const { id, supprime, updated_at: _u, coutJour: _c, coutFixeAn: _f, ...data } = v; return { id, data, supprime: Boolean(supprime) }; };
 const depuisLigneVehicule = (r: any): Vehicule => ({ echeances: {}, actif: true, ...(r.data ?? {}), id: r.id, updated_at: r.updated_at, supprime: r.supprime });
 const versLigneEvenement = (x: Evenement) => { const { id, vehicule_id, date, supprime, updated_at: _u, ...data } = x; return { id, vehicule_id, date, data, supprime: Boolean(supprime) }; };
 const depuisLigneEvenement = (r: any): Evenement => ({ ...(r.data ?? {}), id: r.id, vehicule_id: r.vehicule_id, date: r.date, updated_at: r.updated_at, supprime: r.supprime });
@@ -300,11 +300,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, [maj, enFile]);
 
   const enregistrerVehicule = useCallback((v: Vehicule) => {
-    const { coutJour, ...fiche } = v;
-    const ancien = ref.current.coutsFlotte?.[v.id]?.cout_jour ?? null;
-    maj(e => ({ ...e, flotte: { ...e.flotte, [v.id]: fiche }, coutsFlotte: { ...e.coutsFlotte, [v.id]: { id: v.id, cout_jour: coutJour ?? null } } }));
+    const { coutJour, coutFixeAn, ...fiche } = v;
+    const ancien = ref.current.coutsFlotte?.[v.id];
+    const nouveau = { id: v.id, cout_jour: coutJour ?? null, cout_fixe_an: coutFixeAn ?? null };
+    maj(e => ({ ...e, flotte: { ...e.flotte, [v.id]: fiche }, coutsFlotte: { ...e.coutsFlotte, [v.id]: nouveau } }));
     enFile({ table: 'flotte', id: v.id, row: versLigneVehicule(fiche) });
-    if ((coutJour ?? null) !== ancien) enFile({ table: 'flotte_couts', id: v.id, row: { id: v.id, cout_jour: coutJour ?? null, supprime: false } });
+    if (nouveau.cout_jour !== (ancien?.cout_jour ?? null) || nouveau.cout_fixe_an !== (ancien?.cout_fixe_an ?? null))
+      enFile({ table: 'flotte_couts', id: v.id, row: { ...nouveau, supprime: false } });
   }, [maj, enFile]);
 
   const supprimerVehicule = useCallback((id: string) => {
@@ -349,7 +351,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     enregistrerRapport, supprimerRapport,
     signatures: etat.signatures ?? {}, enregistrerSignature,
     fournisseurs: Object.values(etat.fournisseurs ?? {}).filter((f: any) => !f.supprime).sort((a, b) => a.nom.localeCompare(b.nom)),
-    flotte: Object.values(etat.flotte ?? {}).map(v => ({ ...v, coutJour: num(etat.coutsFlotte?.[v.id]?.cout_jour) || undefined })).sort((a, b) => Number(b.actif) - Number(a.actif) || a.nom.localeCompare(b.nom)),
+    flotte: Object.values(etat.flotte ?? {}).map(v => ({ ...v, coutJour: num(etat.coutsFlotte?.[v.id]?.cout_jour) || undefined, coutFixeAn: num(etat.coutsFlotte?.[v.id]?.cout_fixe_an) || undefined })).sort((a, b) => Number(b.actif) - Number(a.actif) || a.nom.localeCompare(b.nom)),
     journalFlotte: Object.values(etat.journalFlotte ?? {}).sort((a, b) => b.date.localeCompare(a.date) || (b.updated_at ?? '').localeCompare(a.updated_at ?? '')),
     factures: Object.values(etat.factures ?? {}).map(f => ({ ...f, ht: Number(f.ht) || 0 })).sort((a, b) => b.date.localeCompare(a.date)),
     enregistrerVehicule, supprimerVehicule, enregistrerEvenement, supprimerEvenement,

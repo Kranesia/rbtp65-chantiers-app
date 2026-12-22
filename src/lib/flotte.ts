@@ -1,5 +1,7 @@
 // Gestion de la flotte : fiches véhicules / engins, carnet de bord, échéances et alertes.
-// Aucune dépendance : ce fichier sert aussi au rappel de 16 h 30 côté serveur (supabase/functions/rappel).
+// Sert aussi au rappel de 16 h 30 côté serveur (Deno) : imports avec l'extension .ts explicite.
+import { cout, type Saisie } from './calc.ts';
+import { joursLocation } from './budget.ts';
 
 const num = (v: unknown): number => {
   const x = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.'));
@@ -30,7 +32,8 @@ export type Vehicule = {
   compteurInitial?: number;  // relevé à la création de la fiche
   conducteur?: string;
   chantier_id?: string | null; // affectation actuelle
-  coutJour?: number;         // coût interne imputé au chantier, € HT / jour
+  coutJour?: number;         // coût interne imputé au chantier, € HT / jour (table à part, responsable)
+  coutFixeAn?: number;       // assurance, crédit-bail ou amortissement, € HT / an (table à part, responsable)
   echeances: Partial<Record<CleEcheance, string>>; // dates AAAA-MM-JJ
   entretienCompteur?: number; // prochaine révision à X km / h
   actif: boolean;
@@ -184,4 +187,32 @@ export function messageFlotte(liste: Alerte[], auj: string, lundi: boolean): str
   const lignes = retenues.slice(0, max).map(court);
   if (retenues.length > max) lignes.push(`et ${retenues.length - max} autre${retenues.length - max > 1 ? 's' : ''}`);
   return `Flotte : ${lignes.join(' ; ')}.`;
+}
+
+export type Rentabilite = {
+  jours: number;          // jours imputés aux chantiers (saisies « Location » de cet engin)
+  recettes: number;       // montant imputé aux chantiers
+  carburant: number; entretien: number; fixe: number; depenses: number;
+  resultat: number;       // recettes − dépenses
+  coutReelJour: number | null; // dépenses / jours imputés
+  utilisation: number | null;  // jours imputés / jours ouvrés de la période (≈ 5 jours sur 7)
+};
+
+/** Ce que l'engin a « facturé » aux chantiers face à ce qu'il a coûté, sur une période (dates incluses). */
+export function rentabilite(v: Vehicule, journal: Evenement[], saisies: Saisie[], du: string, au: string): Rentabilite {
+  let jours = 0, recettes = 0;
+  for (const s of saisies) {
+    if (s.supprime || s.type !== 'loc' || s.vehicule !== v.id || s.date < du || s.date > au) continue;
+    jours += joursLocation(s); recettes += cout(s);
+  }
+  const c = couts(journal, v.id, du, au);
+  const nbJours = Math.max(0, (Date.parse(au + 'T12:00:00Z') - Date.parse(du + 'T12:00:00Z')) / 86400000 + 1);
+  const fixe = num(v.coutFixeAn) * nbJours / 365;
+  const depenses = c.carburant + c.entretien + fixe;
+  const r2 = (x: number) => Math.round(x * 100) / 100;
+  return {
+    jours: r2(jours), recettes: r2(recettes), carburant: r2(c.carburant), entretien: r2(c.entretien), fixe: r2(fixe), depenses: r2(depenses),
+    resultat: r2(recettes - depenses), coutReelJour: jours > 0 ? r2(depenses / jours) : null,
+    utilisation: nbJours >= 7 ? Math.round((jours / (nbJours * 5 / 7)) * 100) / 100 : null,
+  };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alertes, messageFlotte, compteurActuel, consommation, couts, prochaineEcheance, type Evenement, type Vehicule } from './flotte';
+import { alertes, messageFlotte, rentabilite, compteurActuel, consommation, couts, prochaineEcheance, type Evenement, type Vehicule } from './flotte';
 
 const master: Vehicule = { id: 'v1', nom: 'Master benne', categorie: 'Utilitaire', compteur: 'km', compteurInitial: 80000, echeances: { ct: '2027-01-10', assurance: '2026-12-01' }, entretienCompteur: 90000, actif: true };
 const pelle: Vehicule = { id: 'v2', nom: 'Pelle 8 t', categorie: 'Engin', compteur: 'h', echeances: { vgp: '2027-06-01' }, actif: true };
@@ -60,5 +60,13 @@ describe('flotte', () => {
     const l = messageFlotte(alertes([master, pel], j, '2026-12-28'), '2026-12-28', true)!;
     expect(l.startsWith('Flotte : Pelle 8 t en panne ; Master benne : Assurance dépassé depuis 27 jours')).toBe(true);
     expect(l).toContain('et 1 autre');
+  });
+
+  it("rentabilité d'un engin : imputé aux chantiers face au coût réel", () => {
+    const p = { ...pelle, coutJour: 180, coutFixeAn: 3650 };
+    const loc = (o: object) => ({ id: Math.random().toString(), chantier_id: 'c', type: 'loc' as const, date: '2026-12-10', vehicule: 'v2', duree: 2, lunite: 'jour', pu: 180, ...o });
+    const j = [ev({ vehicule_id: 'v2', litres: 100, montant: 150, date: '2026-12-05' }), ev({ vehicule_id: 'v2', type: 'reparation', montant: 400, date: '2026-12-12' })];
+    const r = rentabilite(p, j, [loc({}), loc({ duree: 1, lunite: '½ journée' }), loc({ vehicule: 'autre' })], '2026-12-01', '2026-12-10');
+    expect(r).toEqual({ jours: 2.5, recettes: 540, carburant: 150, entretien: 0, fixe: 100, depenses: 250, resultat: 290, coutReelJour: 100, utilisation: 0.35 });
   });
 });
