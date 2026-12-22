@@ -9,12 +9,12 @@ import { randomUUID } from 'expo-crypto';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { effacerPhotosLocales, envoyerPhotos } from './photos';
-import { REGLAGES_DEFAUT, type Article, type Chantier, type Reglages, type Saisie } from './calc';
+import { REGLAGES_DEFAUT, num, type Article, type Chantier, type Reglages, type Saisie } from './calc';
 import type { Commande, Fournisseur } from './commande';
 import type { Rapport } from './rapport';
 import type { Evenement, Vehicule } from './flotte';
 
-type Table = 'chantiers' | 'saisies' | 'reglages' | 'commandes' | 'rapports' | 'signatures' | 'flotte' | 'flotte_journal';
+type Table = 'chantiers' | 'saisies' | 'reglages' | 'commandes' | 'rapports' | 'signatures' | 'flotte' | 'flotte_journal' | 'flotte_couts';
 type Op = { table: Table; id: string; row: Record<string, unknown> };
 type Profil = { nom: string; role: 'admin' | 'chef' | 'conducteur'; actif: boolean };
 export type Membre = { id: string; prenom: string; nom: string; role?: string };
@@ -31,6 +31,7 @@ type Etat = {
   fournisseurs: Record<string, Fournisseur>;
   flotte: Record<string, Vehicule>;
   journalFlotte: Record<string, Evenement>;
+  coutsFlotte: Record<string, { id: string; cout_jour: number | null }>;
   reglages: Reglages;
   curseurs: Partial<Record<TableLue | 'reglages', string>>;
   file: Op[];
@@ -39,7 +40,7 @@ type Etat = {
 };
 
 const CLE = 'etat-v1';
-const VIDE: Etat = { chantiers: {}, saisies: {}, catalogue: {}, equipe: {}, commandes: {}, rapports: {}, devis: {}, signatures: {}, fournisseurs: {}, flotte: {}, journalFlotte: {}, reglages: REGLAGES_DEFAUT, curseurs: {}, file: [] };
+const VIDE: Etat = { chantiers: {}, saisies: {}, catalogue: {}, equipe: {}, commandes: {}, rapports: {}, devis: {}, signatures: {}, fournisseurs: {}, flotte: {}, journalFlotte: {}, coutsFlotte: {}, reglages: REGLAGES_DEFAUT, curseurs: {}, file: [] };
 
 export const nouvelId = () => randomUUID();
 
@@ -64,9 +65,10 @@ const versLigneSignature = (x: Signature) => { const { id, supprime, updated_at:
 const depuisLigneSignature = (r: any): Signature => ({ ...(r.data ?? {}), id: r.id, updated_at: r.updated_at, supprime: r.supprime });
 export type Devis = { id: string; numero: string; client?: string; objet?: string; montant_ht?: number; statut?: string; emis_le?: string; budget?: PosteBudget[] | null; budget_maj?: string };
 export type PosteBudget = { cle: string; nom: string; type: 'supply' | 'material' | 'workforce' | 'subcontract' | 'autre'; unite: string; qte: number; prix: number };
-type TableLue = 'chantiers' | 'saisies' | 'catalogue' | 'costructor_equipe' | 'commandes' | 'costructor_fournisseurs' | 'rapports' | 'costructor_devis' | 'signatures' | 'flotte' | 'flotte_journal';
-const CLES: Record<TableLue, keyof Etat> = { chantiers: 'chantiers', saisies: 'saisies', catalogue: 'catalogue', costructor_equipe: 'equipe', commandes: 'commandes', costructor_fournisseurs: 'fournisseurs', rapports: 'rapports', costructor_devis: 'devis', signatures: 'signatures', flotte: 'flotte', flotte_journal: 'journalFlotte' };
-const versLigneVehicule = (v: Vehicule) => { const { id, supprime, updated_at: _u, ...data } = v; return { id, data, supprime: Boolean(supprime) }; };
+type TableLue = 'chantiers' | 'saisies' | 'catalogue' | 'costructor_equipe' | 'commandes' | 'costructor_fournisseurs' | 'rapports' | 'costructor_devis' | 'signatures' | 'flotte' | 'flotte_journal' | 'flotte_couts';
+const CLES: Record<TableLue, keyof Etat> = { chantiers: 'chantiers', saisies: 'saisies', catalogue: 'catalogue', costructor_equipe: 'equipe', commandes: 'commandes', costructor_fournisseurs: 'fournisseurs', rapports: 'rapports', costructor_devis: 'devis', signatures: 'signatures', flotte: 'flotte', flotte_journal: 'journalFlotte', flotte_couts: 'coutsFlotte' };
+// Le coût par jour va dans flotte_couts (illisible pour un conducteur), jamais dans la fiche.
+const versLigneVehicule = (v: Vehicule) => { const { id, supprime, updated_at: _u, coutJour: _c, ...data } = v; return { id, data, supprime: Boolean(supprime) }; };
 const depuisLigneVehicule = (r: any): Vehicule => ({ echeances: {}, actif: true, ...(r.data ?? {}), id: r.id, updated_at: r.updated_at, supprime: r.supprime });
 const versLigneEvenement = (x: Evenement) => { const { id, vehicule_id, date, supprime, updated_at: _u, ...data } = x; return { id, vehicule_id, date, data, supprime: Boolean(supprime) }; };
 const depuisLigneEvenement = (r: any): Evenement => ({ ...(r.data ?? {}), id: r.id, vehicule_id: r.vehicule_id, date: r.date, updated_at: r.updated_at, supprime: r.supprime });
@@ -193,6 +195,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     await tirer('signatures');
     await tirer('flotte');
     await tirer('flotte_journal');
+    await tirer('flotte_couts');
     const { data: reg, error } = await supabase.from('reglages').select('*').eq('id', 1).maybeSingle();
     if (error) throw error;
     if (reg && !attente.has('reglages:1')) maj(e => ({ ...e, reglages: { ...REGLAGES_DEFAUT, ...reg.data } }));
@@ -289,8 +292,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, [maj, enFile]);
 
   const enregistrerVehicule = useCallback((v: Vehicule) => {
-    maj(e => ({ ...e, flotte: { ...e.flotte, [v.id]: v } }));
-    enFile({ table: 'flotte', id: v.id, row: versLigneVehicule(v) });
+    const { coutJour, ...fiche } = v;
+    const ancien = ref.current.coutsFlotte?.[v.id]?.cout_jour ?? null;
+    maj(e => ({ ...e, flotte: { ...e.flotte, [v.id]: fiche }, coutsFlotte: { ...e.coutsFlotte, [v.id]: { id: v.id, cout_jour: coutJour ?? null } } }));
+    enFile({ table: 'flotte', id: v.id, row: versLigneVehicule(fiche) });
+    if ((coutJour ?? null) !== ancien) enFile({ table: 'flotte_couts', id: v.id, row: { id: v.id, cout_jour: coutJour ?? null, supprime: false } });
   }, [maj, enFile]);
 
   const supprimerVehicule = useCallback((id: string) => {
@@ -335,7 +341,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     enregistrerRapport, supprimerRapport,
     signatures: etat.signatures ?? {}, enregistrerSignature,
     fournisseurs: Object.values(etat.fournisseurs ?? {}).filter((f: any) => !f.supprime).sort((a, b) => a.nom.localeCompare(b.nom)),
-    flotte: Object.values(etat.flotte ?? {}).sort((a, b) => Number(b.actif) - Number(a.actif) || a.nom.localeCompare(b.nom)),
+    flotte: Object.values(etat.flotte ?? {}).map(v => ({ ...v, coutJour: num(etat.coutsFlotte?.[v.id]?.cout_jour) || undefined })).sort((a, b) => Number(b.actif) - Number(a.actif) || a.nom.localeCompare(b.nom)),
     journalFlotte: Object.values(etat.journalFlotte ?? {}).sort((a, b) => b.date.localeCompare(a.date) || (b.updated_at ?? '').localeCompare(a.updated_at ?? '')),
     enregistrerVehicule, supprimerVehicule, enregistrerEvenement, supprimerEvenement,
     reglages: etat.reglages,
