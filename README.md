@@ -7,6 +7,7 @@ Application iOS et Android de suivi de chantier pour RBTP65 (Lourdes). C'est la 
 - **Coûts** : un intérimaire coûte heures × brut horaire × coefficient de l'agence, plus panier, trajet et transport.
 - **Journal** : filtres, recherche et export CSV. **Récap** : totaux par période, par personne, par engin et par matériau.
 - **Chantiers** : création, modification et suppression ; distance et zone automatiques.
+- **Flotte** : fiches des véhicules, camions et engins, avec leurs échéances (contrôle technique, assurance, VGP, chronotachygraphe, révision) et une alerte 30 jours avant. Le carnet de bord, rempli par les équipes, note les pleins, les relevés de compteur, les entretiens et les pannes, avec photos. On y voit la consommation et les dépenses. Un engin du parc se choisit dans « Location » : son coût du jour est alors imputé au chantier. Seul le patron crée et modifie les fiches.
 - **Réglages** (patron uniquement) : point de départ, panier, barème des zones, agences d'intérim et leur coefficient.
 
 ## Architecture

@@ -9,6 +9,7 @@ import {
 import { Bouton, C, Carte, Case, Champ, ChampDate, ChampSuggere, Choix, Ecran, Info, Ligne, Note, Segments, Titre } from '../../components/ui';
 import { EnTete, ListeSaisies, TYPES } from '../../components/commun';
 import { ChampPhotos } from '../../components/photos';
+import { LOUEUR_PARC } from '../../lib/flotte';
 
 type Form = Record<string, string | boolean>;
 const UNITES = ['t', 'm³', 'm²', 'ml', 'u', 'kg', 'L', 'sac', 'palette', 'forfait'];
@@ -29,7 +30,7 @@ const nomMembre = (m: { prenom: string; nom: string }) => `${m.prenom} ${m.nom}`
 const str = (v: unknown) => (v == null ? '' : typeof v === 'number' ? String(v).replace('.', ',') : String(v));
 
 export default function Saisir() {
-  const { saisies, chantiers, catalogue, equipe, reglages, enregistrerSaisie } = useData();
+  const { saisies, chantiers, catalogue, equipe, reglages, flotte, enregistrerSaisie } = useData();
   const { cur } = useSelection();
   const { edit } = useLocalSearchParams<{ edit?: string }>();
   const [type, setType] = useState<TypeSaisie>('mat');
@@ -80,11 +81,20 @@ export default function Saisir() {
     else setF(p => ({ ...p, produit: id, materiel: a.nom, lunite: ULOC[a.unite ?? ''] ?? a.unite ?? 'jour', pu: str(a.prix || ''), loueur: a.fournisseur || str(p.loueur) }));
   };
 
+  // Engins et véhicules de l'entreprise : coût interne par jour, loueur « RBTP65 (parc) ».
+  const parc = flotte.filter(v => v.actif)
+    .map(v => ({ value: v.id, label: v.nom, groupe: v.categorie, detail: v.coutJour ? `${fmtEuro(v.coutJour)} / jour` : 'coût / jour à renseigner sur la fiche' }));
+  const choisirParc = (id: string) => {
+    const v = flotte.find(x => x.id === id); if (!v) return;
+    setF(p => ({ ...p, vehicule: id, produit: '', materiel: v.nom, loueur: LOUEUR_PARC, lunite: 'jour', pu: str(v.coutJour ?? ''), transport: '' }));
+  };
+
   const saisie = useMemo<Saisie>(() => {
     const nums = ['qte', 'pu', 'heures', 'taux', 'coef', 'pause', 'duree', 'transport'];
     const o: any = { id: editId ?? '', chantier_id: chantierId, type };
     for (const [k, v] of Object.entries(f)) o[k] = typeof v === 'boolean' ? v : nums.includes(k) ? (v === '' ? undefined : num(v)) : v;
     if (photos.length) o.photos = photos; else delete o.photos;
+    if (!o.vehicule) delete o.vehicule;
     if (type === 'mo') {
       if (!interim) { delete o.agence; delete o.coef; }
       if (interim || !o.costructor_user || o.costructor_user === AUTRE) delete o.costructor_user;
@@ -204,7 +214,8 @@ export default function Saisir() {
         </>}
 
         {type === 'loc' && <>
-          <Choix label="Catalogue Costructor" value={String(f.produit ?? '')} options={articles('loc')} onChange={choisirArticle} recherche placeholder="Choisir un engin (ou saisir à la main)" />
+          {parc.length > 0 && <Choix label="Engin de l'entreprise" value={String(f.vehicule ?? '')} options={parc} onChange={choisirParc} recherche placeholder="Choisir dans le parc RBTP65" />}
+          <Choix label="Catalogue Costructor (location)" value={String(f.produit ?? '')} options={articles('loc')} onChange={id => { set('vehicule', ''); choisirArticle(id); }} recherche placeholder="Choisir un engin loué (ou saisir à la main)" />
           <ChampSuggere label="Engin / matériel" requis value={String(f.materiel ?? '')} onChangeText={v => set('materiel', v)} suggestions={suggestions('materiel')} />
           <Ligne>
             <Champ label="Durée" requis value={String(f.duree ?? '')} onChangeText={v => set('duree', v)} clavier="decimal-pad" />

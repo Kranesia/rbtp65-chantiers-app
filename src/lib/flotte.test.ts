@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { alertes, compteurActuel, consommation, couts, prochaineEcheance, type Evenement, type Vehicule } from './flotte';
+
+const master: Vehicule = { id: 'v1', nom: 'Master benne', categorie: 'Utilitaire', compteur: 'km', compteurInitial: 80000, echeances: { ct: '2027-01-10', assurance: '2026-12-01' }, entretienCompteur: 90000, actif: true };
+const pelle: Vehicule = { id: 'v2', nom: 'Pelle 8 t', categorie: 'Engin', compteur: 'h', echeances: { vgp: '2027-06-01' }, actif: true };
+const ev = (o: Partial<Evenement>): Evenement => ({ id: Math.random().toString(), vehicule_id: 'v1', date: '2026-12-01', type: 'plein', ...o });
+
+describe('flotte', () => {
+  it('prend le plus grand compteur du carnet', () => {
+    const j = [ev({ compteur: 81000 }), ev({ compteur: 89500, type: 'releve' }), ev({ vehicule_id: 'v2', compteur: 99999 })];
+    expect(compteurActuel(master, j)).toBe(89500);
+    expect(compteurActuel(pelle, [])).toBeNull();
+  });
+
+  it('signale échéances dépassées, proches, révision et pannes', () => {
+    const j = [ev({ type: 'releve', compteur: 89500 }), ev({ vehicule_id: 'v2', type: 'panne', note: 'Fuite vérin' }), ev({ vehicule_id: 'v2', type: 'panne', resolu: true })];
+    const a = alertes([master, pelle], j, '2026-12-22');
+    expect(a.map(x => [x.vehicule.id, x.cle, x.etat])).toEqual([
+      ['v2', 'panne', 'depasse'],
+      ['v1', 'assurance', 'depasse'],
+      ['v1', 'entretien', 'bientot'],
+      ['v1', 'ct', 'bientot'],
+    ]);
+    expect(a[1].detail).toBe('dépassé depuis 21 jours');
+    expect(a[2].detail).toBe('dans 500 km');
+    expect(a[3].detail).toBe('dans 19 jours');
+  });
+
+  it('ignore les véhicules sortis du parc', () => {
+    expect(alertes([{ ...master, actif: false }], [], '2026-12-22')).toEqual([]);
+  });
+
+  it('calcule la consommation entre pleins', () => {
+    const j = [ev({ compteur: 80000, litres: 50 }), ev({ compteur: 80500, litres: 45 }), ev({ compteur: 81000, litres: 40 })];
+    expect(consommation(master, j)).toBeCloseTo(8.5);
+    const h = [ev({ vehicule_id: 'v2', compteur: 100, litres: 60 }), ev({ vehicule_id: 'v2', compteur: 110, litres: 70 })];
+    expect(consommation(pelle, h)).toBe(7);
+    expect(consommation(master, j.slice(0, 1))).toBeNull();
+  });
+
+  it('totalise les dépenses sur la période', () => {
+    const j = [ev({ montant: 90, litres: 50 }), ev({ type: 'reparation', montant: 300 }), ev({ date: '2026-11-30', montant: 1000 }), ev({ vehicule_id: 'v2', type: 'entretien', montant: 200 })];
+    expect(couts(j, 'v1', '2026-12-01', '2026-12-31')).toEqual({ carburant: 90, litres: 50, entretien: 300, total: 390 });
+    expect(couts(j, null, '2026-12-01', '2026-12-31').total).toBe(590);
+  });
+
+  it('donne la prochaine échéance', () => {
+    expect(prochaineEcheance(master)).toEqual({ libelle: 'Assurance', date: '2026-12-01' });
+  });
+});

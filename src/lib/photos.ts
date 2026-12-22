@@ -46,7 +46,7 @@ export async function prendrePhoto(source: 'camera' | 'galerie'): Promise<string
 }
 
 /** Garde la photo sur le téléphone et la met en file d'envoi. Renvoie son chemin dans le stockage. */
-export async function enregistrerPhoto(base64: string, dossier: 'bl' | 'rapports'): Promise<string> {
+export async function enregistrerPhoto(base64: string, dossier: 'bl' | 'rapports' | 'flotte'): Promise<string> {
   const chemin = `${dossier}/${new Date().toISOString().slice(0, 7)}/${randomUUID()}.jpg`;
   await Storage.setItem(LOCAL(chemin), base64);
   const file: string[] = JSON.parse((await Storage.getItem(ATTENTE)) || '[]');

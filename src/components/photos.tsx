@@ -30,7 +30,7 @@ export function Agrandir({ chemin, onClose }: { chemin?: string; onClose: () => 
 }
 
 export function ChampPhotos({ label, valeur, onChange, dossier, max = 10, aide }: {
-  label: string; valeur: string[]; onChange: (v: string[]) => void; dossier: 'bl' | 'rapports'; max?: number; aide?: string;
+  label: string; valeur: string[]; onChange: (v: string[]) => void; dossier: 'bl' | 'rapports' | 'flotte'; max?: number; aide?: string;
 }) {
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState<string>();

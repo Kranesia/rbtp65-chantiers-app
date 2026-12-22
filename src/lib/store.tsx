@@ -12,8 +12,9 @@ import { effacerPhotosLocales, envoyerPhotos } from './photos';
 import { REGLAGES_DEFAUT, type Article, type Chantier, type Reglages, type Saisie } from './calc';
 import type { Commande, Fournisseur } from './commande';
 import type { Rapport } from './rapport';
+import type { Evenement, Vehicule } from './flotte';
 
-type Table = 'chantiers' | 'saisies' | 'reglages' | 'commandes' | 'rapports' | 'signatures';
+type Table = 'chantiers' | 'saisies' | 'reglages' | 'commandes' | 'rapports' | 'signatures' | 'flotte' | 'flotte_journal';
 type Op = { table: Table; id: string; row: Record<string, unknown> };
 type Profil = { nom: string; role: 'admin' | 'chef'; actif: boolean };
 export type Membre = { id: string; prenom: string; nom: string; role?: string };
@@ -28,6 +29,8 @@ type Etat = {
   devis: Record<string, Devis>;
   signatures: Record<string, Signature>;
   fournisseurs: Record<string, Fournisseur>;
+  flotte: Record<string, Vehicule>;
+  journalFlotte: Record<string, Evenement>;
   reglages: Reglages;
   curseurs: Partial<Record<TableLue | 'reglages', string>>;
   file: Op[];
@@ -36,7 +39,7 @@ type Etat = {
 };
 
 const CLE = 'etat-v1';
-const VIDE: Etat = { chantiers: {}, saisies: {}, catalogue: {}, equipe: {}, commandes: {}, rapports: {}, devis: {}, signatures: {}, fournisseurs: {}, reglages: REGLAGES_DEFAUT, curseurs: {}, file: [] };
+const VIDE: Etat = { chantiers: {}, saisies: {}, catalogue: {}, equipe: {}, commandes: {}, rapports: {}, devis: {}, signatures: {}, fournisseurs: {}, flotte: {}, journalFlotte: {}, reglages: REGLAGES_DEFAUT, curseurs: {}, file: [] };
 
 export const nouvelId = () => randomUUID();
 
@@ -61,8 +64,12 @@ const versLigneSignature = (x: Signature) => { const { id, supprime, updated_at:
 const depuisLigneSignature = (r: any): Signature => ({ ...(r.data ?? {}), id: r.id, updated_at: r.updated_at, supprime: r.supprime });
 export type Devis = { id: string; numero: string; client?: string; objet?: string; montant_ht?: number; statut?: string; emis_le?: string; budget?: PosteBudget[] | null; budget_maj?: string };
 export type PosteBudget = { cle: string; nom: string; type: 'supply' | 'material' | 'workforce' | 'subcontract' | 'autre'; unite: string; qte: number; prix: number };
-type TableLue = 'chantiers' | 'saisies' | 'catalogue' | 'costructor_equipe' | 'commandes' | 'costructor_fournisseurs' | 'rapports' | 'costructor_devis' | 'signatures';
-const CLES: Record<TableLue, keyof Etat> = { chantiers: 'chantiers', saisies: 'saisies', catalogue: 'catalogue', costructor_equipe: 'equipe', commandes: 'commandes', costructor_fournisseurs: 'fournisseurs', rapports: 'rapports', costructor_devis: 'devis', signatures: 'signatures' };
+type TableLue = 'chantiers' | 'saisies' | 'catalogue' | 'costructor_equipe' | 'commandes' | 'costructor_fournisseurs' | 'rapports' | 'costructor_devis' | 'signatures' | 'flotte' | 'flotte_journal';
+const CLES: Record<TableLue, keyof Etat> = { chantiers: 'chantiers', saisies: 'saisies', catalogue: 'catalogue', costructor_equipe: 'equipe', commandes: 'commandes', costructor_fournisseurs: 'fournisseurs', rapports: 'rapports', costructor_devis: 'devis', signatures: 'signatures', flotte: 'flotte', flotte_journal: 'journalFlotte' };
+const versLigneVehicule = (v: Vehicule) => { const { id, supprime, updated_at: _u, ...data } = v; return { id, data, supprime: Boolean(supprime) }; };
+const depuisLigneVehicule = (r: any): Vehicule => ({ echeances: {}, actif: true, ...(r.data ?? {}), id: r.id, updated_at: r.updated_at, supprime: r.supprime });
+const versLigneEvenement = (x: Evenement) => { const { id, vehicule_id, date, supprime, updated_at: _u, ...data } = x; return { id, vehicule_id, date, data, supprime: Boolean(supprime) }; };
+const depuisLigneEvenement = (r: any): Evenement => ({ ...(r.data ?? {}), id: r.id, vehicule_id: r.vehicule_id, date: r.date, updated_at: r.updated_at, supprime: r.supprime });
 const versLigneChantier = (c: Chantier) => {
   const { updated_at: _u, ...row } = c;
   return { ...row, supprime: Boolean(c.supprime) };
@@ -87,6 +94,12 @@ type Ctx = {
   signatures: Record<string, Signature>;
   enregistrerSignature: (x: Signature) => void;
   fournisseurs: Fournisseur[];
+  flotte: Vehicule[];
+  journalFlotte: Evenement[];
+  enregistrerVehicule: (v: Vehicule) => void;
+  supprimerVehicule: (id: string) => void;
+  enregistrerEvenement: (x: Evenement) => void;
+  supprimerEvenement: (id: string) => void;
   enregistrerRapport: (r: Rapport) => void;
   supprimerRapport: (id: string) => void;
   reglages: Reglages;
@@ -160,7 +173,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           for (const r of data) {
             if (attente.has(`${table}:${r.id}`)) continue;
             if (r.supprime) { delete coll[r.id]; continue; }
-            coll[r.id] = table === 'saisies' ? depuisLigneSaisie(r) : table === 'commandes' ? depuisLigneCommande(r) : table === 'rapports' ? depuisLigneRapport(r) : table === 'signatures' ? depuisLigneSignature(r) : r;
+            coll[r.id] = table === 'saisies' ? depuisLigneSaisie(r) : table === 'commandes' ? depuisLigneCommande(r) : table === 'rapports' ? depuisLigneRapport(r) : table === 'signatures' ? depuisLigneSignature(r) : table === 'flotte' ? depuisLigneVehicule(r) : table === 'flotte_journal' ? depuisLigneEvenement(r) : r;
           }
           return { ...e, [cle]: coll, curseurs: { ...e.curseurs, [table]: data[data.length - 1].updated_at } };
         });
@@ -176,6 +189,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     await tirer('rapports');
     await tirer('costructor_devis');
     await tirer('signatures');
+    await tirer('flotte');
+    await tirer('flotte_journal');
     const { data: reg, error } = await supabase.from('reglages').select('*').eq('id', 1).maybeSingle();
     if (error) throw error;
     if (reg && !attente.has('reglages:1')) maj(e => ({ ...e, reglages: { ...REGLAGES_DEFAUT, ...reg.data } }));
@@ -271,6 +286,28 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     enFile({ table: 'signatures', id: x.id, row: versLigneSignature(x) });
   }, [maj, enFile]);
 
+  const enregistrerVehicule = useCallback((v: Vehicule) => {
+    maj(e => ({ ...e, flotte: { ...e.flotte, [v.id]: v } }));
+    enFile({ table: 'flotte', id: v.id, row: versLigneVehicule(v) });
+  }, [maj, enFile]);
+
+  const supprimerVehicule = useCallback((id: string) => {
+    const v = ref.current.flotte?.[id]; if (!v) return;
+    maj(e => { const c = { ...e.flotte }; delete c[id]; return { ...e, flotte: c }; });
+    enFile({ table: 'flotte', id, row: versLigneVehicule({ ...v, supprime: true }) });
+  }, [maj, enFile]);
+
+  const enregistrerEvenement = useCallback((x: Evenement) => {
+    maj(e => ({ ...e, journalFlotte: { ...e.journalFlotte, [x.id]: x } }));
+    enFile({ table: 'flotte_journal', id: x.id, row: versLigneEvenement(x) });
+  }, [maj, enFile]);
+
+  const supprimerEvenement = useCallback((id: string) => {
+    const x = ref.current.journalFlotte?.[id]; if (!x) return;
+    maj(e => { const c = { ...e.journalFlotte }; delete c[id]; return { ...e, journalFlotte: c }; });
+    enFile({ table: 'flotte_journal', id, row: versLigneEvenement({ ...x, supprime: true }) });
+  }, [maj, enFile]);
+
   const enregistrerReglages = useCallback((r: Reglages) => {
     maj(e => ({ ...e, reglages: r }));
     enFile({ table: 'reglages', id: '1', row: { id: 1, data: r } });
@@ -296,11 +333,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     enregistrerRapport, supprimerRapport,
     signatures: etat.signatures ?? {}, enregistrerSignature,
     fournisseurs: Object.values(etat.fournisseurs ?? {}).filter((f: any) => !f.supprime).sort((a, b) => a.nom.localeCompare(b.nom)),
+    flotte: Object.values(etat.flotte ?? {}).sort((a, b) => Number(b.actif) - Number(a.actif) || a.nom.localeCompare(b.nom)),
+    journalFlotte: Object.values(etat.journalFlotte ?? {}).sort((a, b) => b.date.localeCompare(a.date) || (b.updated_at ?? '').localeCompare(a.updated_at ?? '')),
+    enregistrerVehicule, supprimerVehicule, enregistrerEvenement, supprimerEvenement,
     reglages: etat.reglages,
     enregistrerCommande, supprimerCommande,
     enregistrerSaisie, supprimerSaisie, enregistrerChantier, supprimerChantier, enregistrerReglages,
     synchroniser, deconnexion,
-  }), [etat, pret, session, enLigne, synchro, erreur, enregistrerSignature, enregistrerRapport, supprimerRapport, enregistrerCommande, supprimerCommande, enregistrerSaisie, supprimerSaisie, enregistrerChantier, supprimerChantier, enregistrerReglages, synchroniser, deconnexion]);
+  }), [etat, pret, session, enLigne, synchro, erreur, enregistrerVehicule, supprimerVehicule, enregistrerEvenement, supprimerEvenement, enregistrerSignature, enregistrerRapport, supprimerRapport, enregistrerCommande, supprimerCommande, enregistrerSaisie, supprimerSaisie, enregistrerChantier, supprimerChantier, enregistrerReglages, synchroniser, deconnexion]);
 
   return <DataContext.Provider value={valeur}>{children}</DataContext.Provider>;
 }

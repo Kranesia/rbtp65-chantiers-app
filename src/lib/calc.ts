@@ -33,7 +33,7 @@ export type Saisie = {
   costructor_user?: string; // salarié Costructor (usr_…) pour l'envoi des pointages
   panier?: boolean; zone?: string | null; km?: number | null; panierMt?: number; trajetMt?: number; transportMt?: number;
   // location
-  materiel?: string; loueur?: string; duree?: number; lunite?: string; transport?: number; chauffeur?: boolean;
+  materiel?: string; vehicule?: string; loueur?: string; duree?: number; lunite?: string; transport?: number; chauffeur?: boolean;
   note?: string;
   photos?: string[]; // chemins dans le stockage (ex. photo du bon de livraison)
   updated_at?: string;

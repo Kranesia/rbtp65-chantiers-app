@@ -18,11 +18,14 @@ export default function Onglets() {
       ...STYLE_ENTETE,
       tabBarStyle: { backgroundColor: C.ink, borderTopColor: '#444' },
       tabBarActiveTintColor: C.acc, tabBarInactiveTintColor: '#a7a097',
+      tabBarLabelStyle: { fontSize: 10 },
+      tabBarItemStyle: { paddingHorizontal: 0 },
     }}>
       <Tabs.Screen name="index" options={{ title: 'Saisir', tabBarIcon: icone('add-circle-outline') }} />
-      <Tabs.Screen name="commandes" options={{ title: 'Commandes', headerTitle: 'Bons de commande', tabBarIcon: icone('document-text-outline') }} />
+      <Tabs.Screen name="commandes" options={{ title: 'Achats', headerTitle: 'Bons de commande', tabBarIcon: icone('document-text-outline') }} />
       <Tabs.Screen name="journal" options={{ title: 'Journal', tabBarIcon: icone('list-outline') }} />
       <Tabs.Screen name="recap" options={{ title: 'Récap', headerTitle: 'Récapitulatif', tabBarIcon: icone('stats-chart-outline') }} />
+      <Tabs.Screen name="flotte" options={{ title: 'Flotte', headerTitle: 'Flotte et engins', tabBarIcon: icone('car-outline') }} />
       <Tabs.Screen name="chantiers" options={{ title: 'Chantiers', tabBarIcon: icone('business-outline') }} />
       <Tabs.Screen name="reglages" options={{ title: 'Réglages', tabBarIcon: icone('options-outline') }} />
     </Tabs>
