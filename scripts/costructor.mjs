@@ -93,6 +93,17 @@ export function texteRapport(r, chantierNom) {
   return l.join('\n');
 }
 
+/** Prénom lisible : dans Costructor, un prénom saisi par erreur avec l'e-mail (« jeandupont@exemple.fr ») devient « Jean ». */
+export function prenomPropre(prenom, nom) {
+  const p = String(prenom ?? '').trim();
+  if (!p.includes('@')) return p;
+  let local = p.split('@')[0].toLowerCase().replace(/[^a-zà-ÿ]+/g, ' ').trim();
+  const n = String(nom ?? '').toLowerCase().replace(/[^a-zà-ÿ]/g, '');
+  if (n && local.replace(/ /g, '').endsWith(n)) local = local.replace(/ /g, '').slice(0, -n.length);
+  else local = local.split(' ')[0];
+  return local ? local[0].toUpperCase() + local.slice(1) : p;
+}
+
 function lignesInterim({ chantiers, saisies, envois }) {
   const parChantier = new Map();
   for (const s of saisies) {
@@ -211,7 +222,7 @@ if (cmd === '__module') {
   console.log(JSON.stringify(plan(), null, 2));
 } else if (cmd === 'equipe') {
   const lignes = readFileSync(args[0], 'utf8').split('\n').filter((l) => l.trim());
-  const membres = lignes.map((l) => { const [id, prenom, nom, email, role] = l.split('|').map((x) => x.trim()); return { id, prenom, nom, email, role }; })
+  const membres = lignes.map((l) => { const [id, prenom, nom, email, role] = l.split('|').map((x) => x.trim()); return { id, prenom: prenomPropre(prenom, nom), nom, email, role }; })
     .filter((m) => /^usr_/.test(m.id));
   if (!membres.length) throw new Error('Aucun salarié lu.');
   sql(`insert into public.costructor_equipe (id, prenom, nom, email, role, supprime) values ${membres.map((m) =>

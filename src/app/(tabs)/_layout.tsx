@@ -20,7 +20,7 @@ export default function Onglets() {
       ...STYLE_ENTETE,
       tabBarStyle: { backgroundColor: C.ink, borderTopColor: '#444' },
       tabBarActiveTintColor: C.acc, tabBarInactiveTintColor: '#a7a097',
-      tabBarLabelStyle: { fontSize: 10 },
+      tabBarLabelStyle: { fontSize: 10, letterSpacing: -0.3 },
       tabBarItemStyle: { paddingHorizontal: 0 },
     }}>
       <Tabs.Screen name="index" options={{ ...cache, title: 'Saisir', tabBarIcon: icone('add-circle-outline') }} />

@@ -27,6 +27,12 @@ const vierge = (t: TypeSaisie): Form => ({
 });
 const AUTRE = '__autre';
 const nomMembre = (m: { prenom: string; nom: string }) => `${m.prenom} ${m.nom}`.trim();
+const sansAccent = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+/** Salarié Costructor dont le nom correspond à ce qui a été tapé (prénom, nom, ou les deux). */
+const salarieCorrespondant = <M extends { prenom: string; nom: string }>(tape: string, equipe: M[]): M | undefined => {
+  const t = sansAccent(tape); if (t.length < 3) return undefined;
+  return equipe.find(m => [m.prenom, m.nom, nomMembre(m), `${m.nom} ${m.prenom}`].some(x => sansAccent(x) === t));
+};
 const str = (v: unknown) => (v == null ? '' : typeof v === 'number' ? String(v).replace('.', ',') : String(v));
 
 export default function Saisir() {
@@ -187,8 +193,21 @@ export default function Saisir() {
               onBlur={() => { const p = derniere('salarie', String(f.salarie ?? '')); if (p) setF(x => ({ ...x, taux: x.taux || str(p.taux), statut: p.statut ?? x.statut, agence: x.agence || str(p.agence), coef: x.coef || str(p.coef) })); }} />
             )}
           </Ligne>
-          {!interim && f.costructor_user && f.costructor_user !== AUTRE ? <Note>Heures envoyées dans Costructor la nuit suivante (pointage à valider).</Note> : null}
-          {interim ? <Note>Intérim : heures et coût envoyés la nuit sur le chantier Costructor (heures manuelles).</Note> : null}
+          {!interim && f.costructor_user && f.costructor_user !== AUTRE ? <Note>Heures envoyées dans sa feuille d'heures Costructor à la prochaine synchronisation (6 h, 12 h ou 17 h), pointage à valider.</Note> : null}
+          {(() => {
+            const m = interim || f.costructor_user === AUTRE ? salarieCorrespondant(String(f.salarie ?? ''), equipe) : undefined;
+            return m ? (
+              <Info>
+                <Text style={{ fontSize: 15, fontWeight: '700', color: C.ink }}>{nomMembre(m)} est salarié dans Costructor.</Text>
+                <Text style={{ fontSize: 14, color: C.mute }}>{interim ? 'En intérimaire, ses heures ne vont pas dans sa feuille d\'heures.' : 'Avec « Autre », ses heures ne sont pas envoyées.'}</Text>
+                <Bouton petit type="principal" titre="Le passer en salarié" onPress={() => setF(x => {
+                  const { agence: _a, coef: _c, ...reste } = x;
+                  return { ...reste, statut: 'Salarié', costructor_user: m.id, salarie: nomMembre(m) };
+                })} />
+              </Info>
+            ) : null;
+          })()}
+          {interim ? <Note>Intérim : un intérimaire n'a pas de compte Costructor, donc pas de feuille d'heures. Ses heures et son coût vont sur le chantier Costructor (heures manuelles) à la prochaine synchronisation.</Note> : null}
           {interim && <Ligne>
             <ChampSuggere label="Agence d'intérim" value={String(f.agence ?? '')} onChangeText={v => set('agence', v)}
               suggestions={[...reglages.agences.map(a => a.nom), ...suggestions('agence')]}
