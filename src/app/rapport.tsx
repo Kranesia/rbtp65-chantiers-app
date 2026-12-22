@@ -11,6 +11,7 @@ import { octetsPhoto } from '../lib/photos';
 import { partagerPdf } from '../lib/partage';
 import { Bouton, C, Carte, Case, Champ, ChampDate, Choix, Ecran, Info, Note, Titre } from '../components/ui';
 import { ChampPhotos } from '../components/photos';
+import { BoutonDictee } from '../components/dictee';
 
 export default function EcranRapport() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -106,8 +107,11 @@ export default function EcranRapport() {
             {resume.livraisons.length ? <Text>Livraisons : {resume.livraisons.map(e => `${e.nom} ${e.quantite}`).join(', ')}</Text> : null}
           </Info>
           <Champ label="Travaux réalisés" requis multiline value={r.travaux} onChangeText={v => set('travaux', v)} placeholder="Ex. Décapage 120 m², pose géotextile, mise en œuvre GNT 0/31,5…" />
+          <BoutonDictee valeur={r.travaux} onChange={v => set('travaux', v)} />
           <Champ label="Problèmes, retards, observations" multiline value={r.problemes ?? ''} onChangeText={v => set('problemes', v)} />
+          <BoutonDictee valeur={r.problemes ?? ''} onChange={v => set('problemes', v)} />
           <Champ label="Sécurité (incident, remarque)" multiline value={r.securite ?? ''} onChangeText={v => set('securite', v)} />
+          <BoutonDictee valeur={r.securite ?? ''} onChange={v => set('securite', v)} />
           <Champ label="Visites (client, maître d'œuvre, concessionnaires…)" value={r.visites ?? ''} onChangeText={v => set('visites', v)} />
         </Carte>
 
