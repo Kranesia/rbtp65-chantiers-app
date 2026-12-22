@@ -176,6 +176,7 @@ export default function Saisir() {
         </>}
 
         {type === 'mo' && <>
+          {!editId && <Bouton titre="Saisir toute l'équipe d'un coup" onPress={() => router.push('/equipe')} />}
           <Ligne>
             <Choix label="Statut" value={String(f.statut)} options={[{ value: 'Salarié', label: 'Salarié' }, { value: 'Intérimaire', label: 'Intérimaire' }]} onChange={v => set('statut', v)} />
             {!interim && equipe.length > 0 && (
