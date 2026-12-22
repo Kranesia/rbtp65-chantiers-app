@@ -183,11 +183,15 @@ function plan() {
     consigne: `quote_get { contractVersion: 2, id: "${d.id}" } (devis ${d.numero}). Puis : node scripts/costructor.mjs budget ${d.id} --auto  (si la réponse est revenue dans la conversation, l'enregistrer telle quelle dans un fichier JSON et passer son chemin à la place de --auto).`,
   });
 
-  // 5. Rapports de chantier du jour ou des jours passés, pas encore publiés sur le fil du chantier.
+  // 5. Rapports de chantier pas encore publiés sur le fil du chantier : ceux des jours passés,
+  // et ceux du jour seulement à partir de 17 h (heure de Paris), une fois la journée terminée,
+  // pour qu'un rapport commencé le matin ne parte pas à moitié rempli avec la synchro de midi.
   const rapports = sql(`select r.id, r.chantier_id, r.date::text as date, r.data, c.nom, c.costructor_id from public.rapports r
     join public.chantiers c on c.id = r.chantier_id
     where not r.supprime and r.costructor_post is null and r.created_at >= ${q(DEBUT)}
-      and r.date <= (now() at time zone 'Europe/Paris')::date order by r.date`);
+      and (r.date < (now() at time zone 'Europe/Paris')::date
+        or (r.date = (now() at time zone 'Europe/Paris')::date and extract(hour from now() at time zone 'Europe/Paris') >= 17))
+    order by r.date`);
   for (const r of rapports) {
     if (!r.costructor_id) { avertissements.push(`Rapport du ${jjmm(r.date)} (${r.nom}) : chantier pas encore relié à Costructor.`); continue; }
     appels.push({

@@ -146,16 +146,16 @@ Côté serveur : fonction Supabase `supabase/functions/comptes` (seule à utilis
 npx supabase@latest functions deploy comptes --remote=pfxaslhjaxwyyzvsurmi --use-api --no-verify-jwt
 ```
 
-## Mise à jour automatique du catalogue (chaque nuit à minuit)
+## Mise à jour automatique avec Costructor (3 fois par jour : 6 h, 12 h, 17 h)
 
-Une tâche programmée Claude lit chaque nuit le catalogue Costructor (fournitures et matériels) et lance
+Une tâche programmée Claude lit à 6 h, 12 h et 17 h (heure de Paris) le catalogue Costructor (fournitures et matériels) et lance
 `node scripts/sync-catalogue.mjs --auto` : nouveaux articles ajoutés, prix modifiés mis à jour, articles supprimés retirés de la liste
 (les saisies déjà faites gardent leur prix). Sécurité : si la lecture semble incomplète (moins de 70 % des articles actuels), rien n'est modifié.
 Essai sans écriture : `node scripts/sync-catalogue.mjs --auto --essai`.
 
-## Liaison des heures avec Costructor (chaque nuit)
+## Liaison des heures avec Costructor (à chaque synchronisation)
 
-La même tâche de nuit :
+La même tâche (6 h, 12 h, 17 h) :
 - **Équipe** : récupère les salariés Costructor, proposés dans la feuille d'heures (« Salarié »). Un nom hors liste (« Autre ») n'est pas envoyé.
 - **Chantiers** : chaque chantier « en cours » de l'application est créé dans Costructor (ou relié à un chantier actif du même nom).
 - **Salariés** : chaque feuille d'heures devient des pointages Costructor (travail coupé à 12 h par la pause, panier, déplacement avec zone z1a/z1b/z2… selon la distance), à valider dans Costructor.
@@ -173,7 +173,7 @@ Mettre à jour la date et le contenu si l'application traite de nouvelles donné
 
 ## Bons de commande (onglet « Commandes »)
 
-- Création d'un bon par chantier : fournisseur (liste des fournisseurs Costructor mise à jour chaque nuit, ou saisie libre), livraison (sur chantier, enlèvement, autre adresse, date souhaitée, contact), articles du catalogue ou lignes libres, remarques.
+- Création d'un bon par chantier : fournisseur (liste des fournisseurs Costructor mise à jour à 6 h, 12 h et 17 h, ou saisie libre), livraison (sur chantier, enlèvement, autre adresse, date souhaitée, contact), articles du catalogue ou lignes libres, remarques.
 - **PDF** au format du bon de commande Costructor (logo, mentions légales, tableau, totaux HT/TVA/TTC, cadre « Bon pour accord ») : bouton « PDF : envoyer par e-mail ou SMS » → menu de partage du téléphone (Mail, Messages, WhatsApp…) ; sur ordinateur, le PDF est téléchargé.
 - Numérotation propre à l'application : `BCA<année>-<initiales><rang>` (ex. BCA2026-BR001), distincte des numéros Costructor (BCF…).
 - Statuts : brouillon → envoyée → livrée (ajoute les articles aux saisies matériaux/locations du chantier) ou annulée.
@@ -181,9 +181,9 @@ Mettre à jour la date et le contenu si l'application traite de nouvelles donné
 
 ## Rapports de chantier, photos, budget, rappel de 16 h 30
 
-- **Rapport journalier** (Saisir → « Rapport de chantier du jour », ou Chantiers → Rapports) : météo, intempéries (heures d'arrêt), travaux réalisés, problèmes, sécurité, visites, jusqu'à 10 photos. Effectif, engins et livraisons sont repris des saisies du jour. PDF partageable (client, maître d'œuvre). Chaque nuit, le texte du rapport est publié sur le fil du chantier dans Costructor (privé, sans les photos : Costructor n'accepte pas l'envoi automatique de fichiers).
+- **Rapport journalier** (Saisir → « Rapport de chantier du jour », ou Chantiers → Rapports) : météo, intempéries (heures d'arrêt), travaux réalisés, problèmes, sécurité, visites, jusqu'à 10 photos. Effectif, engins et livraisons sont repris des saisies du jour. PDF partageable (client, maître d'œuvre). Le texte du rapport est publié sur le fil du chantier dans Costructor à la synchronisation de 17 h (ou au matin pour un rapport fini plus tard) (privé, sans les photos : Costructor n'accepte pas l'envoi automatique de fichiers).
 - **Photos** : stockage Supabase privé (`photos`), compressées à 1600 px ; prises hors ligne, elles partent au retour du réseau. Photo du **bon de livraison** sur les saisies matériaux (vignettes dans le journal).
-- **Budget prévu / réel** (Récap, chantier sélectionné) : le responsable choisit le devis Costructor accepté du chantier ; la nuit, le détail du devis est lu (`quote_get`) et transformé en postes (fournitures, engins, main-d'œuvre, sous-traitance, prix d'achat). L'application compare avec les saisies : quantités, coûts, heures, dépenses hors devis, marge projetée.
+- **Budget prévu / réel** (Récap, chantier sélectionné) : le responsable choisit le devis Costructor accepté du chantier ; à la synchronisation suivante (6 h, 12 h ou 17 h), le détail du devis est lu (`quote_get`) et transformé en postes (fournitures, engins, main-d'œuvre, sous-traitance, prix d'achat). L'application compare avec les saisies : quantités, coûts, heures, dépenses hors devis, marge projetée.
 - **Rappel 16 h 30** (Réglages, chacun sur son téléphone) : sur le site installé, notification Web Push envoyée par la fonction Supabase `rappel` (pg_cron, lundi–vendredi) seulement si les heures du jour ou le rapport ne sont pas saisis ; iPhone : iOS 16.4+ et application ajoutée à l'écran d'accueil. Dans l'application native : notification locale programmée.
   Clés VAPID : publique dans `src/lib/rappel.web.ts`, privée et secret d'appel dans les secrets des fonctions Supabase.
 

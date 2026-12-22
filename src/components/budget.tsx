@@ -32,7 +32,7 @@ export function BudgetChantier({ chantierId }: { chantierId: string }) {
   if (!d.budget) return (
     <Carte>
       <Titre>Budget prévu / réel</Titre>
-      <Note>Devis {d.numero} relié. Le détail du budget est récupéré dans Costructor cette nuit : il sera affiché demain matin.</Note>
+      <Note>Devis {d.numero} relié. Le détail du budget est récupéré dans Costructor à la prochaine synchronisation (6 h, 12 h ou 17 h).</Note>
       {choix}
     </Carte>
   );

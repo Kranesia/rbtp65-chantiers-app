@@ -47,7 +47,7 @@ export default function EcranRapport() {
   const enregistrer = () => {
     const e = verifier(); if (e) { setMsg(e); return false; }
     enregistrerRapport({ ...complet, auteur: r.auteur || profil?.nom });
-    setMsg('Rapport enregistré. Il sera publié cette nuit sur le fil du chantier dans Costructor.');
+    setMsg('Rapport enregistré. Il sera publié à 17 h sur le fil du chantier dans Costructor.');
     return true;
   };
   const pdf = async () => {
@@ -119,7 +119,7 @@ export default function EcranRapport() {
         {msg ? <Text style={{ fontSize: 15, color: /Choisissez|Décrivez|pas pu/.test(msg) ? C.err : C.ink }}>{msg}</Text> : null}
         <Bouton type="principal" titre="Enregistrer le rapport" onPress={enregistrer} />
         <Bouton titre={envoi ? 'Création du PDF…' : 'PDF : envoyer au client ou au maître d\'œuvre'} onPress={pdf} disabled={envoi} />
-        <Note>Chaque nuit, le rapport est publié (sans les photos) sur le fil du chantier dans Costructor, visible de l'équipe seulement.</Note>
+        <Note>Le rapport est publié à 17 h (sans les photos) sur le fil du chantier dans Costructor, visible de l'équipe seulement. Un rapport terminé après 17 h part le lendemain à 6 h.</Note>
         {existe ? (
           <Bouton type={confirmer ? 'principal' : 'danger'} titre={confirmer ? 'Confirmer la suppression' : 'Supprimer le rapport'}
             onPress={() => { if (confirmer) { supprimerRapport(r.id); router.back(); } else { setConfirmer(true); setTimeout(() => setConfirmer(false), 5000); } }} />
