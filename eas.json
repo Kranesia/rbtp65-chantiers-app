@@ -19,13 +19,18 @@
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://pfxaslhjaxwyyzvsurmi.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable__129T4v7CuMaXOA5OWKahw_zpM6RWrK"
-      }
+      },
+      "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://pfxaslhjaxwyyzvsurmi.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable__129T4v7CuMaXOA5OWKahw_zpM6RWrK"
+      },
+      "channel": "production",
+      "ios": {
+        "resourceClass": "m-medium"
       }
     }
   },

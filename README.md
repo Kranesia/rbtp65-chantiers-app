@@ -127,7 +127,7 @@ L'application ne sert qu'à vos équipes. Apple refuse en général ce type d'ap
 
 - **Politique de confidentialité**, à une adresse web : les données sont les noms des salariés, leurs heures et leurs coûts, hébergés chez Supabase. Il n'y a ni pistage ni publicité.
 - **Questionnaires** : « App Privacy » chez Apple, « Sécurité des données » chez Google. Les données sont liées à un compte professionnel et ne servent pas au suivi publicitaire.
-- **Visuels** : icône 1024×1024 et captures d'écran. Les icônes actuelles dans `assets/` sont celles du modèle Expo : remplacez-les par le logo RBTP65.
+- **Visuels** : icône 1024×1024 (`assets/icon.png`, logo RBTP65) et captures d'écran iPhone et Android, avec des données fictives : `communication/stores/`. Fiche complète et liste de contrôle : `communication/stores/FICHE-STORES.md`.
 - **Suppression de compte** : elle n'est pas obligatoire, car on ne peut pas créer de compte depuis l'application.
 
 ## Points à vérifier
