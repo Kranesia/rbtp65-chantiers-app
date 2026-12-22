@@ -351,6 +351,46 @@ if (cmd === '__module') {
     on conflict (id) do update set nom = excluded.nom, email = excluded.email, telephone = excluded.telephone, rue = excluded.rue,
     complement = excluded.complement, cp = excluded.cp, ville = excluded.ville, siret = excluded.siret, supprime = false`);
   console.log(`Fournisseurs Costructor : ${liste.length} enregistrés.`);
+} else if (cmd === 'factures') {
+  // Factures fournisseurs Costructor (supplier_invoice_list) : en-têtes des 6 derniers mois.
+  const fichiers = args.filter((a) => !a.startsWith('--'));
+  if (args.includes('--auto')) {
+    const parcourir = (d, n) => {
+      if (n > 4 || !existsSync(d)) return;
+      for (const f of readdirSync(d)) {
+        const c = join(d, f); const st = statSync(c);
+        if (st.isDirectory()) parcourir(c, n + 1);
+        else if (/tool-results/.test(d) && Date.now() - st.mtimeMs < 12 * 3600e3) fichiers.push(c);
+      }
+    };
+    parcourir(join(homedir(), '.claude', 'projects'), 0);
+  }
+  const limite = new Date(Date.now() - 183 * 86400e3).toISOString().slice(0, 10);
+  const vues = new Map();
+  for (const f of fichiers) {
+    let j; try { j = JSON.parse(readFileSync(f, 'utf8')); } catch { continue; }
+    const data = (j.payload ?? j).data;
+    if (!Array.isArray(data) || !String(data[0]?.id ?? '').startsWith('sinv_')) continue;
+    for (const x of data) {
+      if (!x.issuedAt || x.issuedAt < limite) continue;
+      vues.set(x.id, {
+        id: x.id, fournisseur_id: x.supplier?.id ?? null,
+        fournisseur: (x.supplier?.companyName || x.supplier?.fullName || x.predictedSupplier?.companyName || '').trim(),
+        numero: x.number ?? null, date: x.issuedAt, echeance: x.expireAt ?? null,
+        ht: Number(x.subtotal) || 0, ttc: x.total == null ? null : Number(x.total), statut: x.status ?? null, type: x.type ?? null,
+        projets: JSON.stringify((x.projects ?? []).map((p) => ({ id: p.project?.id ?? p.projectId ?? p.id ?? null, poids: p.weight ?? null }))),
+        doublon: Boolean(x.duplicates), url: x._url ?? null,
+      });
+    }
+  }
+  const liste = [...vues.values()];
+  if (!liste.length) { console.log('Aucune facture fournisseur lue.'); process.exit(0); }
+  sql(`insert into public.costructor_factures (id, fournisseur_id, fournisseur, numero, date, echeance, ht, ttc, statut, type, projets, doublon, url, supprime) values ${
+    liste.map((f) => `(${[f.id, f.fournisseur_id, f.fournisseur, f.numero, f.date, f.echeance, f.ht, f.ttc, f.statut, f.type].map(q).join(',')}, ${q(f.projets)}::jsonb, ${f.doublon}, ${q(f.url)}, false)`).join(',')}
+    on conflict (id) do update set fournisseur_id = excluded.fournisseur_id, fournisseur = excluded.fournisseur, numero = excluded.numero, date = excluded.date,
+    echeance = excluded.echeance, ht = excluded.ht, ttc = excluded.ttc, statut = excluded.statut, type = excluded.type, projets = excluded.projets,
+    doublon = excluded.doublon, url = excluded.url, supprime = false`);
+  console.log(`Factures fournisseurs : ${liste.length} enregistrées (depuis le ${limite}).`);
 } else if (cmd === 'bilan') {
   const r = sql(`select count(*) filter (where genre = 'pointage' and empreinte <> 'supprimee') as pointes,
     coalesce(sum(jsonb_array_length(a_supprimer)), 0) as a_supprimer from public.costructor_envois`)[0];

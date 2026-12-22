@@ -68,6 +68,7 @@ export default function Recap() {
       <Bouton titre="Relevé d'heures intérimaires (par semaine)" onPress={() => router.push('/releve')} />
       {profil?.role === 'admin' ? <Bouton type={nbAValider ? 'principal' : 'normal'} titre={nbAValider ? `Heures à valider (${nbAValider})` : 'Validation des heures'} onPress={() => router.push('/validation')} /> : null}
       {profil?.role === 'admin' ? <Bouton titre="Récap mensuel pour la paie" onPress={() => router.push('/paie')} /> : null}
+      {profil?.role === 'admin' ? <Bouton titre="Contrôle des factures fournisseurs" onPress={() => router.push('/factures')} /> : null}
       {cur ? <BudgetChantier chantierId={cur} /> : null}
       <Segments value={p} onChange={setP} options={[{ value: 'all', label: 'Tout' }, { value: 'week', label: 'Semaine' }, { value: 'month', label: 'Mois' }, { value: 'last', label: 'M-1' }]} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 1, backgroundColor: C.line, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: C.line }}>

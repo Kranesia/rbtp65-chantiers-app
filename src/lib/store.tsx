@@ -14,6 +14,7 @@ import type { Commande, Fournisseur } from './commande';
 import type { Rapport } from './rapport';
 import type { Evenement, Vehicule } from './flotte';
 import { avecValidation } from './validation';
+import type { Facture } from './controle';
 
 type Table = 'chantiers' | 'saisies' | 'reglages' | 'commandes' | 'rapports' | 'signatures' | 'flotte' | 'flotte_journal' | 'flotte_couts';
 type Op = { table: Table; id: string; row: Record<string, unknown> };
@@ -33,6 +34,7 @@ type Etat = {
   flotte: Record<string, Vehicule>;
   journalFlotte: Record<string, Evenement>;
   coutsFlotte: Record<string, { id: string; cout_jour: number | null }>;
+  factures: Record<string, Facture>;
   reglages: Reglages;
   curseurs: Partial<Record<TableLue | 'reglages', string>>;
   file: Op[];
@@ -41,7 +43,7 @@ type Etat = {
 };
 
 const CLE = 'etat-v1';
-const VIDE: Etat = { chantiers: {}, saisies: {}, catalogue: {}, equipe: {}, commandes: {}, rapports: {}, devis: {}, signatures: {}, fournisseurs: {}, flotte: {}, journalFlotte: {}, coutsFlotte: {}, reglages: REGLAGES_DEFAUT, curseurs: {}, file: [] };
+const VIDE: Etat = { chantiers: {}, saisies: {}, catalogue: {}, equipe: {}, commandes: {}, rapports: {}, devis: {}, signatures: {}, fournisseurs: {}, flotte: {}, journalFlotte: {}, coutsFlotte: {}, factures: {}, reglages: REGLAGES_DEFAUT, curseurs: {}, file: [] };
 
 export const nouvelId = () => randomUUID();
 
@@ -67,8 +69,8 @@ const depuisLigneSignature = (r: any): Signature => ({ ...(r.data ?? {}), id: r.
 export type Devis = { id: string; numero: string; client?: string; objet?: string; montant_ht?: number; statut?: string; emis_le?: string; budget?: PosteBudget[] | null; budget_maj?: string };
 export type { PosteBudget } from './calc';
 import type { PosteBudget } from './calc';
-type TableLue = 'chantiers' | 'saisies' | 'catalogue' | 'costructor_equipe' | 'commandes' | 'costructor_fournisseurs' | 'rapports' | 'costructor_devis' | 'signatures' | 'flotte' | 'flotte_journal' | 'flotte_couts';
-const CLES: Record<TableLue, keyof Etat> = { chantiers: 'chantiers', saisies: 'saisies', catalogue: 'catalogue', costructor_equipe: 'equipe', commandes: 'commandes', costructor_fournisseurs: 'fournisseurs', rapports: 'rapports', costructor_devis: 'devis', signatures: 'signatures', flotte: 'flotte', flotte_journal: 'journalFlotte', flotte_couts: 'coutsFlotte' };
+type TableLue = 'chantiers' | 'saisies' | 'catalogue' | 'costructor_equipe' | 'commandes' | 'costructor_fournisseurs' | 'rapports' | 'costructor_devis' | 'signatures' | 'flotte' | 'flotte_journal' | 'flotte_couts' | 'costructor_factures';
+const CLES: Record<TableLue, keyof Etat> = { chantiers: 'chantiers', saisies: 'saisies', catalogue: 'catalogue', costructor_equipe: 'equipe', commandes: 'commandes', costructor_fournisseurs: 'fournisseurs', rapports: 'rapports', costructor_devis: 'devis', signatures: 'signatures', flotte: 'flotte', flotte_journal: 'journalFlotte', flotte_couts: 'coutsFlotte', costructor_factures: 'factures' };
 // Le coût par jour va dans flotte_couts (illisible pour un conducteur), jamais dans la fiche.
 const versLigneVehicule = (v: Vehicule) => { const { id, supprime, updated_at: _u, coutJour: _c, ...data } = v; return { id, data, supprime: Boolean(supprime) }; };
 const depuisLigneVehicule = (r: any): Vehicule => ({ echeances: {}, actif: true, ...(r.data ?? {}), id: r.id, updated_at: r.updated_at, supprime: r.supprime });
@@ -100,6 +102,7 @@ type Ctx = {
   fournisseurs: Fournisseur[];
   flotte: Vehicule[];
   journalFlotte: Evenement[];
+  factures: Facture[];
   enregistrerVehicule: (v: Vehicule) => void;
   supprimerVehicule: (id: string) => void;
   enregistrerEvenement: (x: Evenement) => void;
@@ -198,6 +201,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     await tirer('flotte');
     await tirer('flotte_journal');
     await tirer('flotte_couts');
+    if (ref.current.profil?.role === 'admin') await tirer('costructor_factures');
     const { data: reg, error } = await supabase.from('reglages').select('*').eq('id', 1).maybeSingle();
     if (error) throw error;
     if (reg && !attente.has('reglages:1')) maj(e => ({ ...e, reglages: { ...REGLAGES_DEFAUT, ...reg.data } }));
@@ -347,6 +351,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     fournisseurs: Object.values(etat.fournisseurs ?? {}).filter((f: any) => !f.supprime).sort((a, b) => a.nom.localeCompare(b.nom)),
     flotte: Object.values(etat.flotte ?? {}).map(v => ({ ...v, coutJour: num(etat.coutsFlotte?.[v.id]?.cout_jour) || undefined })).sort((a, b) => Number(b.actif) - Number(a.actif) || a.nom.localeCompare(b.nom)),
     journalFlotte: Object.values(etat.journalFlotte ?? {}).sort((a, b) => b.date.localeCompare(a.date) || (b.updated_at ?? '').localeCompare(a.updated_at ?? '')),
+    factures: Object.values(etat.factures ?? {}).map(f => ({ ...f, ht: Number(f.ht) || 0 })).sort((a, b) => b.date.localeCompare(a.date)),
     enregistrerVehicule, supprimerVehicule, enregistrerEvenement, supprimerEvenement,
     reglages: etat.reglages,
     enregistrerCommande, supprimerCommande,
