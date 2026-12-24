@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { supabase } from '../../lib/supabase';
-import { ouvrirConfidentialite } from '../../lib/liens';
-import { activerRappel, desactiverRappel, rappelActif, rappelPossible, RAPPEL_TEXTE, RAPPEL_TEXTE_ADMIN } from '../../lib/rappel';
-import { useData } from '../../lib/store';
-import { BAREME_TP_OCCITANIE_2026, num, ZONES, type Reglages } from '../../lib/calc';
-import { trouverCommune } from '../../lib/communes';
-import { Bouton, C, Carte, Case, Champ, Ecran, Ligne, Note, Titre } from '../../components/ui';
+import { supabase } from '../lib/supabase';
+import { ouvrirConfidentialite } from '../lib/liens';
+import { activerRappel, desactiverRappel, rappelActif, rappelPossible, RAPPEL_TEXTE, RAPPEL_TEXTE_ADMIN } from '../lib/rappel';
+import { useData } from '../lib/store';
+import { BAREME_TP_OCCITANIE_2026, num, ZONES, type Reglages } from '../lib/calc';
+import { trouverCommune } from '../lib/communes';
+import { Bouton, C, Carte, Case, Champ, Ecran, Ligne, Note, Titre } from '../components/ui';
 
 function Rappel({ admin }: { admin?: boolean }) {
   const [actif, setActif] = useState(false);

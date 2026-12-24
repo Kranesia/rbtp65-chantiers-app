@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
-import { aValider } from '../../lib/validation';
-import { useData, useSelection } from '../../lib/store';
-import { cout, fmtEuro, fmtNum, num, ymd, type Saisie } from '../../lib/calc';
-import { Bouton, C, Carte, Ecran, Ligne, Note, Segments, Titre } from '../../components/ui';
+import { aValider } from '../lib/validation';
+import { useData, useSelection } from '../lib/store';
+import { cout, fmtEuro, fmtNum, num, ymd, type Saisie } from '../lib/calc';
+import { Bouton, C, Carte, Ecran, Ligne, Note, Segments, Titre } from '../components/ui';
 import { router } from 'expo-router';
-import { EnTete } from '../../components/commun';
-import { BudgetChantier } from '../../components/budget';
+import { EnTete } from '../components/commun';
+import { BudgetChantier } from '../components/budget';
 
 type Periode = 'all' | 'week' | 'month' | 'last';
 function bornes(p: Periode): [string, string] {

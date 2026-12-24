@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Platform, Share } from 'react-native';
-import { useData, useSelection } from '../../lib/store';
-import { cout, fmtDate, fmtEuro, type TypeSaisie } from '../../lib/calc';
-import { Bouton, Carte, Champ, Ecran, Ligne, Note, Segments } from '../../components/ui';
-import { EnTete, ListeSaisies, TYPES } from '../../components/commun';
+import { useData, useSelection } from '../lib/store';
+import { cout, fmtDate, fmtEuro, type TypeSaisie } from '../lib/calc';
+import { Bouton, Carte, Champ, Ecran, Ligne, Note, Segments } from '../components/ui';
+import { EnTete, ListeSaisies, TYPES } from '../components/commun';
 
 export default function Journal() {
   const { saisies, chantiers } = useData();

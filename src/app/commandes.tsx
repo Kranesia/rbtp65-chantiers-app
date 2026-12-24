@@ -1,10 +1,10 @@
 // Onglet « Commandes » : bons de commande fournisseurs du chantier sélectionné.
 import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { useData, useSelection } from '../../lib/store';
-import { COULEUR_STATUT, dateFr, euros, totaux } from '../../lib/commande';
-import { Bouton, C, Carte, Ecran, Note, Titre } from '../../components/ui';
-import { EnTete } from '../../components/commun';
+import { useData, useSelection } from '../lib/store';
+import { COULEUR_STATUT, dateFr, euros, totaux } from '../lib/commande';
+import { Bouton, C, Carte, Ecran, Note, Titre } from '../components/ui';
+import { EnTete } from '../components/commun';
 
 export default function Commandes() {
   const { commandes, chantiers } = useData();

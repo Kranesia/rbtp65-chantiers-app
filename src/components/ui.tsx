@@ -1,41 +1,168 @@
-import React, { useMemo, useState } from 'react';
+// Système visuel de l'application : couleurs RBTP65, typographie (Archivo pour les titres, Inter pour le reste),
+// composants de base. Tous les écrans passent par ici : changer un style ici change toute l'application.
+import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import {
-  FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
-  type KeyboardTypeOptions, type ViewStyle,
+  Animated, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput,
+  useWindowDimensions, View, type KeyboardTypeOptions, type TextStyle, type ViewStyle,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { pad, ymd, fmtDate } from '../lib/calc';
 
-export const C = {
-  // Couleurs RBTP65 : anthracite et orange du logo. Le rouge est réservé aux erreurs et suppressions.
-  bg: '#ebe9e6', ink: '#333333', mute: '#5f5a53', panel: '#ffffff', line: '#d6d1c9',
-  acc: '#f08700', accTxt: '#1d1d1d', soft: '#f4f2ef', brun: '#6b5d4f', err: '#c8371e',
-};
+export type NomIcone = React.ComponentProps<typeof Ionicons>['name'];
 
-export function Ecran({ children }: { children: React.ReactNode }) {
+export const C = {
+  // Anthracite et orange du logo. L'orange signale l'action principale ; vert et rouge sont réservés aux statuts.
+  bg: '#f3f2f0', ink: '#24272b', mute: '#6b6660', faible: '#9a948c', panel: '#ffffff', line: '#e5e1db',
+  acc: '#f08700', accFonce: '#c46e00', accTxt: '#1d1d1d', accDoux: '#fff4e6', soft: '#f6f4f1', brun: '#6b5d4f',
+  err: '#c8371e', errDoux: '#fdecea', ok: '#2e7d32', okDoux: '#e8f4ea', info: '#2f5f8a', infoDoux: '#eaf1f8', nuit: '#2b2b2b',
+};
+export const F = {
+  r: 'Inter_400Regular', m: 'Inter_500Medium', sb: 'Inter_600SemiBold', b: 'Inter_700Bold',
+  titre: 'Archivo_700Bold', titreSb: 'Archivo_600SemiBold', chiffre: 'Archivo_800ExtraBold',
+};
+const OMBRE: ViewStyle = Platform.select({
+  web: { boxShadow: '0 1px 2px rgba(20,20,20,0.05), 0 2px 8px rgba(20,20,20,0.04)' } as ViewStyle,
+  default: { shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+}) as ViewStyle;
+
+/** Largeur d'écran « bureau » (ordinateur, tablette en paysage). */
+export const useLarge = () => useWindowDimensions().width >= 900;
+
+export function Ecran({ children, pied }: { children: React.ReactNode; pied?: React.ReactNode }) {
+  const large = useLarge();
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40, gap: 14 }} keyboardShouldPersistTaps="handled">
-        {children}
+      <ScrollView contentContainerStyle={{ padding: large ? 28 : 14, paddingBottom: pied ? 24 : 48 }} keyboardShouldPersistTaps="handled">
+        <View style={{ width: '100%', maxWidth: 1080, alignSelf: 'center', gap: large ? 18 : 14 }}>{children}</View>
       </ScrollView>
+      {pied ? <BarreAction>{pied}</BarreAction> : null}
     </KeyboardAvoidingView>
+  );
+}
+
+/** Barre fixée en bas de l'écran pour l'action principale (Enregistrer…), toujours visible. */
+export function BarreAction({ children }: { children: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ backgroundColor: C.panel, borderTopWidth: 1, borderTopColor: C.line, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10 + insets.bottom * 0 }}>
+      <View style={{ width: '100%', maxWidth: 1080, alignSelf: 'center', flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap' }}>{children}</View>
+    </View>
   );
 }
 
 export const Carte = ({ children, style }: { children: React.ReactNode; style?: ViewStyle }) => (
   <View style={[s.carte, style]}>{children}</View>
 );
-export const Titre = ({ children }: { children: React.ReactNode }) => <Text style={s.titre}>{children}</Text>;
-export const Note = ({ children }: { children: React.ReactNode }) => <Text style={s.note}>{children}</Text>;
-export const Info = ({ children }: { children: React.ReactNode }) => <View style={s.info}>{children}</View>;
+export const Titre = ({ children, style }: { children: React.ReactNode; style?: TextStyle }) => <Text style={[s.titre, style]}>{children}</Text>;
+export const Note = ({ children, style }: { children: React.ReactNode; style?: TextStyle }) => <Text style={[s.note, style]}>{children}</Text>;
+export const Info = ({ children, ton = 'alerte' }: { children: React.ReactNode; ton?: Ton }) => (
+  <View style={[s.info, { backgroundColor: TONS[ton].fond, borderColor: TONS[ton].bord }]}>{children}</View>
+);
 export const Ligne = ({ children, style }: { children: React.ReactNode; style?: ViewStyle }) => (
   <View style={[{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }, style]}>{children}</View>
 );
 
-export function Bouton({ titre, onPress, type = 'normal', disabled, petit }: {
-  titre: string; onPress: () => void; type?: 'principal' | 'normal' | 'danger'; disabled?: boolean; petit?: boolean;
+/** Petit titre de section en capitales, avec une action à droite facultative. */
+export function SectionTitre({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
+      <Text style={s.section}>{children}</Text>{action}
+    </View>
+  );
+}
+
+type Ton = 'ok' | 'alerte' | 'danger' | 'neutre' | 'info';
+export const TONS: Record<Ton, { fond: string; texte: string; bord: string }> = {
+  ok: { fond: C.okDoux, texte: C.ok, bord: '#cfe6d3' },
+  alerte: { fond: C.accDoux, texte: C.accFonce, bord: '#fbdcb4' },
+  danger: { fond: C.errDoux, texte: C.err, bord: '#f6cdc6' },
+  neutre: { fond: C.soft, texte: C.mute, bord: C.line },
+  info: { fond: C.infoDoux, texte: C.info, bord: '#cfdeec' },
+};
+
+/** Pastille de statut (validé, à valider, livrée, panne…), identique partout. */
+export function Badge({ texte, ton = 'neutre', icone }: { texte: string; ton?: Ton; icone?: NomIcone }) {
+  const t = TONS[ton];
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: t.fond, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, alignSelf: 'flex-start' }}>
+      {icone ? <Ionicons name={icone} size={12} color={t.texte} /> : null}
+      <Text style={{ fontFamily: F.sb, fontSize: 12, color: t.texte }}>{texte}</Text>
+    </View>
+  );
+}
+
+/** Chiffre clé : titre, grande valeur, détail ; touchable pour ouvrir l'écran concerné. */
+export function Tuile({ titre, valeur, detail, ton = 'neutre', icone, onPress, style }: {
+  titre: string; valeur: string; detail?: string; ton?: Ton; icone?: NomIcone; onPress?: () => void; style?: ViewStyle;
 }) {
+  const t = TONS[ton];
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}
+      style={({ pressed }) => [s.carte, { padding: 14, gap: 6, flexGrow: 1, flexBasis: 150, minWidth: 150, opacity: pressed ? 0.75 : 1 }, style]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {icone ? <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: t.fond, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name={icone} size={16} color={ton === 'neutre' ? C.ink : t.texte} />
+        </View> : null}
+        <Text style={{ fontFamily: F.m, fontSize: 13, color: C.mute, flexShrink: 1 }} numberOfLines={2}>{titre}</Text>
+      </View>
+      <Text style={{ fontFamily: F.chiffre, fontSize: 26, color: ton === 'danger' ? C.err : ton === 'ok' ? C.ok : C.ink }} numberOfLines={1} adjustsFontSizeToFit>{valeur}</Text>
+      {detail ? <Text style={{ fontFamily: F.r, fontSize: 13, color: C.mute }} numberOfLines={2}>{detail}</Text> : null}
+    </Pressable>
+  );
+}
+
+/** Ligne de liste : icône, titre, sous-titre, valeur à droite, chevron si touchable. */
+export function LigneListe({ icone, titre, sousTitre, droite, onPress, ton = 'neutre', derniere }: {
+  icone?: NomIcone; titre: string; sousTitre?: string; droite?: React.ReactNode; onPress?: () => void; ton?: Ton; derniere?: boolean;
+}) {
+  const t = TONS[ton];
+  return (
+    <Pressable onPress={onPress} disabled={!onPress}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: derniere ? 0 : 1, borderBottomColor: C.line, opacity: pressed ? 0.6 : 1 })}>
+      {icone ? <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: t.fond, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={icone} size={19} color={ton === 'neutre' ? C.ink : t.texte} />
+      </View> : null}
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ fontFamily: F.sb, fontSize: 15.5, color: C.ink }}>{titre}</Text>
+        {sousTitre ? <Text style={{ fontFamily: F.r, fontSize: 13.5, color: C.mute }}>{sousTitre}</Text> : null}
+      </View>
+      {typeof droite === 'string' ? <Text style={{ fontFamily: F.sb, fontSize: 15, color: C.ink }}>{droite}</Text> : droite}
+      {onPress ? <Ionicons name="chevron-forward" size={18} color={C.faible} /> : null}
+    </Pressable>
+  );
+}
+
+/** Écran ou liste vide : une phrase d'aide et l'action pour commencer. */
+export function EtatVide({ icone = 'file-tray-outline', titre, texte, action }: { icone?: NomIcone; titre: string; texte?: string; action?: React.ReactNode }) {
+  return (
+    <View style={{ alignItems: 'center', gap: 8, paddingVertical: 22, paddingHorizontal: 10 }}>
+      <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={icone} size={26} color={C.faible} />
+      </View>
+      <Text style={{ fontFamily: F.sb, fontSize: 16, color: C.ink, textAlign: 'center' }}>{titre}</Text>
+      {texte ? <Text style={{ fontFamily: F.r, fontSize: 14, color: C.mute, textAlign: 'center', maxWidth: 420 }}>{texte}</Text> : null}
+      {action}
+    </View>
+  );
+}
+
+/** Barre de progression (budget consommé, avancement…). */
+export function Jauge({ part, ton }: { part: number; ton?: Ton }) {
+  const p = Math.max(0, Math.min(1, part));
+  const couleur = ton ? TONS[ton].texte : part > 1 ? C.err : part > 0.8 ? C.acc : C.ok;
+  return (
+    <View style={{ height: 8, borderRadius: 4, backgroundColor: C.soft, overflow: 'hidden' }}>
+      <View style={{ width: `${p * 100}%`, height: 8, borderRadius: 4, backgroundColor: couleur }} />
+    </View>
+  );
+}
+
+export function Bouton({ titre, onPress, type = 'normal', disabled, petit, icone }: {
+  titre: string; onPress: () => void; type?: 'principal' | 'normal' | 'danger' | 'discret'; disabled?: boolean; petit?: boolean; icone?: NomIcone;
+}) {
+  const couleurTxt = type === 'principal' ? C.accTxt : type === 'danger' ? C.err : type === 'discret' ? C.accFonce : C.ink;
   return (
     <Pressable
       accessibilityRole="button"
@@ -44,10 +171,14 @@ export function Bouton({ titre, onPress, type = 'normal', disabled, petit }: {
       style={({ pressed }) => [
         s.bouton, petit && s.boutonPetit,
         type === 'principal' && { backgroundColor: C.acc, borderColor: C.acc },
-        type === 'danger' && { borderColor: C.err },
-        (pressed || disabled) && { opacity: 0.6 },
+        type === 'danger' && { borderColor: '#f0c3bb', backgroundColor: C.panel },
+        type === 'discret' && { borderColor: 'transparent', backgroundColor: 'transparent', paddingHorizontal: 6 },
+        pressed && { opacity: 0.75, transform: [{ scale: 0.99 }] }, disabled && { opacity: 0.5 },
       ]}>
-      <Text style={[s.boutonTxt, petit && { fontSize: 14 }, type === 'principal' && { color: C.accTxt }, type === 'danger' && { color: C.err }]}>{titre}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {icone ? <Ionicons name={icone} size={petit ? 16 : 19} color={couleurTxt} /> : null}
+        <Text style={[s.boutonTxt, petit && { fontSize: 14 }, { color: couleurTxt }]}>{titre}</Text>
+      </View>
     </Pressable>
   );
 }
@@ -57,13 +188,14 @@ export function Champ({ label, value, onChangeText, clavier, placeholder, requis
   placeholder?: string; requis?: boolean; multiline?: boolean; style?: ViewStyle; onBlur?: () => void;
   secret?: boolean; sansMajuscule?: boolean;
 }) {
+  const [focus, setFocus] = useState(false);
   return (
     <View style={[{ minWidth: 150, flexGrow: 1, flexShrink: 1 }, style]}>
       <Text style={s.label}>{label}{requis ? ' *' : ''}</Text>
       <TextInput
-        style={[s.input, multiline && { minHeight: 70, textAlignVertical: 'top' }]}
+        style={[s.input, multiline && { minHeight: 84, textAlignVertical: 'top' }, focus && s.inputFocus]}
         value={value} onChangeText={onChangeText} keyboardType={clavier} placeholder={placeholder}
-        placeholderTextColor="#9a948c" multiline={multiline} onBlur={onBlur}
+        placeholderTextColor={C.faible} multiline={multiline} onFocus={() => setFocus(true)} onBlur={() => { setFocus(false); onBlur?.(); }}
         secureTextEntry={secret} autoCapitalize={sansMajuscule || secret ? 'none' : undefined} autoCorrect={sansMajuscule || secret ? false : undefined}
       />
     </View>
@@ -81,15 +213,15 @@ export function ChampSuggere(props: Parameters<typeof Champ>[0] & { suggestions:
     <View style={[{ minWidth: 150, flexGrow: 1, flexShrink: 1 }, props.style]}>
       <Text style={s.label}>{props.label}{props.requis ? ' *' : ''}</Text>
       <TextInput
-        style={s.input} value={props.value} onChangeText={props.onChangeText} placeholder={props.placeholder}
-        placeholderTextColor="#9a948c" onFocus={() => setFocus(true)}
+        style={[s.input, focus && s.inputFocus]} value={props.value} onChangeText={props.onChangeText} placeholder={props.placeholder}
+        placeholderTextColor={C.faible} onFocus={() => setFocus(true)}
         onBlur={() => { setTimeout(() => setFocus(false), 150); props.onBlur?.(); }}
       />
       {focus && liste.length > 0 && (
         <View style={s.suggestions}>
           {liste.map(x => (
             <Pressable key={x} onPress={() => { props.onChangeText(x); setFocus(false); props.onBlur?.(); }} style={s.suggestion}>
-              <Text style={{ fontSize: 15 }}>{x}</Text>
+              <Text style={{ fontFamily: F.r, fontSize: 15, color: C.ink }}>{x}</Text>
             </Pressable>
           ))}
         </View>
@@ -98,17 +230,21 @@ export function ChampSuggere(props: Parameters<typeof Champ>[0] & { suggestions:
   );
 }
 
+/** Choix entre quelques options, en « pilule » (style iOS). */
 export function Segments<T extends string>({ options, value, onChange }: {
   options: { value: T; label: string }[]; value: T; onChange: (v: T) => void;
 }) {
   return (
     <View style={s.segments}>
-      {options.map((o, i) => (
-        <Pressable key={o.value} onPress={() => onChange(o.value)}
-          style={[s.segment, i > 0 && { borderLeftWidth: 1, borderLeftColor: C.ink }, value === o.value && { backgroundColor: C.acc }]}>
-          <Text style={[s.segmentTxt, value === o.value && { color: C.accTxt }]}>{o.label}</Text>
-        </Pressable>
-      ))}
+      {options.map(o => {
+        const actif = value === o.value;
+        return (
+          <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: actif }}
+            style={[s.segment, actif && s.segmentActif]}>
+            <Text style={[s.segmentTxt, actif && { color: C.ink, fontFamily: F.b }]} numberOfLines={2}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -116,8 +252,8 @@ export function Segments<T extends string>({ options, value, onChange }: {
 export function Case({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
     <View style={s.case}>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: C.acc, false: C.line }} thumbColor="#fff" {...({ activeThumbColor: '#fff' } as object)} />
-      <Text style={{ fontSize: 16, color: C.ink }}>{label}</Text>
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: C.acc, false: '#d9d4cd' }} thumbColor="#fff" {...({ activeThumbColor: '#fff' } as object)} />
+      <Text style={{ fontFamily: F.r, fontSize: 15.5, color: C.ink, flexShrink: 1 }}>{label}</Text>
     </View>
   );
 }
@@ -139,32 +275,39 @@ export function Choix({ label, value, options, onChange, placeholder = 'Choisir�
   return (
     <View style={[{ minWidth: 150, flexGrow: 1, flexShrink: 1 }, style]}>
       <Text style={s.label}>{label}</Text>
-      <Pressable style={[s.input, { justifyContent: 'center' }]} onPress={() => setOuvert(true)} accessibilityRole="button">
-        <Text style={{ fontSize: 16, color: courant ? C.ink : '#9a948c' }} numberOfLines={1}>{courant?.label ?? placeholder}</Text>
+      <Pressable style={[s.input, { flexDirection: 'row', alignItems: 'center', gap: 8 }]} onPress={() => setOuvert(true)} accessibilityRole="button">
+        <Text style={{ flex: 1, fontFamily: F.r, fontSize: 16, color: courant ? C.ink : C.faible }} numberOfLines={1}>{courant?.label ?? placeholder}</Text>
+        <Ionicons name="chevron-down" size={18} color={C.faible} />
       </Pressable>
       <Modal visible={ouvert} animationType="slide" onRequestClose={() => setOuvert(false)}>
         <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
-          <View style={{ padding: 14, gap: 10 }}>
+          <View style={{ padding: 16, gap: 12, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
             <Ligne style={{ justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={s.titre}>{label}</Text>
-              <Bouton titre="Fermer" petit onPress={() => setOuvert(false)} />
+              <Bouton titre="Fermer" petit icone="close" onPress={() => setOuvert(false)} />
             </Ligne>
             {recherche && (
-              <TextInput style={s.input} value={q} onChangeText={setQ} placeholder="Rechercher…" placeholderTextColor="#9a948c" autoFocus />
+              <View style={[s.input, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
+                <Ionicons name="search" size={18} color={C.faible} />
+                <TextInput style={{ flex: 1, fontFamily: F.r, fontSize: 16, color: C.ink, padding: 0 }} value={q} onChangeText={setQ} placeholder="Rechercher…" placeholderTextColor={C.faible} autoFocus />
+              </View>
             )}
           </View>
           <FlatList
             data={filtrees}
             keyExtractor={o => o.value}
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 40 }}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40, width: '100%', maxWidth: 720, alignSelf: 'center' }}
             renderItem={({ item, index }) => (
               <View>
                 {item.groupe && item.groupe !== filtrees[index - 1]?.groupe && <Text style={s.groupe}>{item.groupe}</Text>}
                 <Pressable
                   onPress={() => { onChange(item.value); setOuvert(false); setQ(''); }}
-                  style={[s.option, item.value === value && { borderColor: C.acc, borderWidth: 2 }]}>
-                  <Text style={{ fontSize: 16, color: C.ink }}>{item.label}</Text>
+                  style={[s.option, item.value === value && { borderColor: C.acc, backgroundColor: C.accDoux }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={{ flex: 1, fontFamily: F.m, fontSize: 16, color: C.ink }}>{item.label}</Text>
+                    {item.value === value ? <Ionicons name="checkmark-circle" size={20} color={C.acc} /> : null}
+                  </View>
                   {item.detail ? <Text style={s.note}>{item.detail}</Text> : null}
                 </Pressable>
               </View>
@@ -188,13 +331,13 @@ export function ChampDate({ label, value, onChange, mode = 'date', style }: {
   const d = mode === 'date' ? dateDe(value) : heureDe(value);
   const choisi = (x: Date) => onChange(mode === 'date' ? ymd(x) : `${pad(x.getHours())}:${pad(x.getMinutes())}`);
   return (
-    <View style={[{ minWidth: 140, flexGrow: 1, flexShrink: 1 }, style]}>
+    <View style={[{ minWidth: 130, flexGrow: 1, flexShrink: 1 }, style]}>
       <Text style={s.label}>{label}</Text>
       {Platform.OS === 'web' ? (
         <View style={[s.input, { justifyContent: 'center' }]}>
-          <input type={mode} value={value} step={mode === 'time' ? 300 : undefined}
+          <input type={mode} value={value} step={mode === 'time' ? 300 : undefined} lang="fr-FR"
             onChange={(e) => e.currentTarget.value && onChange(e.currentTarget.value)}
-            style={{ border: 'none', background: 'transparent', fontSize: 16, color: C.ink, width: '100%', fontFamily: 'inherit', padding: 0 }} />
+            style={{ border: 'none', background: 'transparent', fontSize: 16, color: C.ink, width: '100%', fontFamily: `${F.r}, system-ui, sans-serif`, padding: 0, outline: 'none' }} />
         </View>
       ) : Platform.OS === 'ios' ? (
         <View style={[s.input, { alignItems: 'flex-start', justifyContent: 'center' }]}>
@@ -203,8 +346,9 @@ export function ChampDate({ label, value, onChange, mode = 'date', style }: {
         </View>
       ) : (
         <>
-          <Pressable style={[s.input, { justifyContent: 'center' }]} onPress={() => setOuvert(true)}>
-            <Text style={{ fontSize: 16 }}>{mode === 'date' ? fmtDate(value) : value || '--:--'}</Text>
+          <Pressable style={[s.input, { flexDirection: 'row', alignItems: 'center', gap: 8 }]} onPress={() => setOuvert(true)}>
+            <Ionicons name={mode === 'date' ? 'calendar-outline' : 'time-outline'} size={18} color={C.faible} />
+            <Text style={{ fontFamily: F.r, fontSize: 16, color: C.ink }}>{mode === 'date' ? fmtDate(value) : value || '--:--'}</Text>
           </Pressable>
           {ouvert && (
             <DateTimePicker value={d} mode={mode} is24Hour
@@ -217,23 +361,58 @@ export function ChampDate({ label, value, onChange, mode = 'date', style }: {
   );
 }
 
+// Messages brefs en bas de l'écran (« Saisie enregistrée »), à la place des encadrés de texte.
+type Toast = { texte: string; ton: Ton };
+const ToastContext = createContext<(texte: string, ton?: Ton) => void>(() => {});
+export const useToast = () => useContext(ToastContext);
+export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const [t, setT] = useState<Toast | null>(null);
+  const op = useRef(new Animated.Value(0)).current;
+  const minuteur = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const insets = useSafeAreaInsets();
+  const montrer = useCallback((texte: string, ton: Ton = 'ok') => {
+    setT({ texte, ton });
+    clearTimeout(minuteur.current);
+    Animated.timing(op, { toValue: 1, duration: 160, useNativeDriver: Platform.OS !== 'web' }).start();
+    minuteur.current = setTimeout(() => Animated.timing(op, { toValue: 0, duration: 220, useNativeDriver: Platform.OS !== 'web' }).start(() => setT(null)), 2600);
+  }, [op]);
+  return (
+    <ToastContext.Provider value={montrer}>
+      {children}
+      {t ? (
+        <Animated.View pointerEvents="none" accessibilityLiveRegion="polite"
+          style={{ position: 'absolute', left: 16, right: 16, bottom: 90 + insets.bottom, alignItems: 'center', opacity: op }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.nuit, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, maxWidth: 520, ...OMBRE }}>
+            <Ionicons name={t.ton === 'danger' ? 'alert-circle' : t.ton === 'alerte' ? 'information-circle' : 'checkmark-circle'} size={20}
+              color={t.ton === 'danger' ? '#ff8a75' : t.ton === 'alerte' ? C.acc : '#7fd48a'} />
+            <Text style={{ fontFamily: F.m, fontSize: 15, color: '#fff', flexShrink: 1 }}>{t.texte}</Text>
+          </View>
+        </Animated.View>
+      ) : null}
+    </ToastContext.Provider>
+  );
+}
+
 export const s = StyleSheet.create({
-  carte: { backgroundColor: C.panel, borderRadius: 8, borderWidth: 1, borderColor: C.line, padding: 14, gap: 12 },
-  titre: { fontSize: 21, fontWeight: '700', color: C.ink },
-  note: { fontSize: 14, color: C.mute },
-  info: { backgroundColor: C.soft, borderLeftWidth: 4, borderLeftColor: C.acc, borderRadius: 4, padding: 10, gap: 2 },
-  label: { fontSize: 14, fontWeight: '500', color: C.mute, marginBottom: 4 },
-  input: { minHeight: 46, borderWidth: 1, borderColor: C.line, borderRadius: 5, paddingHorizontal: 11, paddingVertical: 9, fontSize: 16, color: C.ink, backgroundColor: C.panel },
-  bouton: { minHeight: 46, paddingHorizontal: 16, borderRadius: 5, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel, alignItems: 'center', justifyContent: 'center' },
-  boutonPetit: { minHeight: 38, paddingHorizontal: 10 },
-  boutonTxt: { fontSize: 16, fontWeight: '600', color: C.ink },
-  segments: { flexDirection: 'row', borderWidth: 1, borderColor: C.ink, borderRadius: 7, overflow: 'hidden' },
-  segment: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', backgroundColor: C.panel },
-  segmentTxt: { fontSize: 16, fontWeight: '700', color: C.ink },
-  case: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, minWidth: 150, flexGrow: 1, flexShrink: 1 },
-  suggestions: { borderWidth: 1, borderColor: C.line, borderRadius: 5, backgroundColor: C.panel, marginTop: 2 },
-  suggestion: { paddingVertical: 11, paddingHorizontal: 11, borderBottomWidth: 1, borderBottomColor: C.soft },
-  groupe: { fontSize: 13, fontWeight: '700', color: C.mute, marginTop: 14, marginBottom: 6 },
-  option: { backgroundColor: C.panel, borderRadius: 6, borderWidth: 1, borderColor: C.line, padding: 12, marginBottom: 6 },
-  tag: { fontSize: 12, fontWeight: '700', color: '#fff', paddingHorizontal: 7, paddingVertical: 1, borderRadius: 3, overflow: 'hidden', alignSelf: 'flex-start' },
+  carte: { backgroundColor: C.panel, borderRadius: 14, borderWidth: 1, borderColor: C.line, padding: 16, gap: 12, ...OMBRE },
+  titre: { fontFamily: F.titre, fontSize: 19, color: C.ink, letterSpacing: -0.2 },
+  section: { fontFamily: F.sb, fontSize: 12.5, color: C.mute, textTransform: 'uppercase', letterSpacing: 0.6 },
+  note: { fontFamily: F.r, fontSize: 14, color: C.mute, lineHeight: 20 },
+  info: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 4 },
+  label: { fontFamily: F.m, fontSize: 13.5, color: C.mute, marginBottom: 6 },
+  input: { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, fontFamily: F.r, color: C.ink, backgroundColor: C.panel },
+  inputFocus: { borderColor: C.acc, ...(Platform.OS === 'web' ? ({ boxShadow: '0 0 0 3px rgba(240,135,0,0.15)', outlineStyle: 'none' } as object) : {}) },
+  bouton: { minHeight: 48, paddingHorizontal: 18, borderRadius: 10, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel, alignItems: 'center', justifyContent: 'center' },
+  boutonPetit: { minHeight: 38, paddingHorizontal: 12, borderRadius: 9 },
+  boutonTxt: { fontFamily: F.sb, fontSize: 15.5, color: C.ink },
+  segments: { flexDirection: 'row', backgroundColor: '#ebe8e3', borderRadius: 11, padding: 3, gap: 3 },
+  segment: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 8, paddingHorizontal: 6 },
+  segmentActif: { backgroundColor: C.panel, ...OMBRE },
+  segmentTxt: { fontFamily: F.sb, fontSize: 15, color: C.mute, textAlign: 'center' },
+  case: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46, minWidth: 150, flexGrow: 1, flexShrink: 1 },
+  suggestions: { borderWidth: 1, borderColor: C.line, borderRadius: 10, backgroundColor: C.panel, marginTop: 4, overflow: 'hidden', ...OMBRE },
+  suggestion: { paddingVertical: 12, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: C.soft },
+  groupe: { fontFamily: F.sb, fontSize: 12.5, color: C.mute, marginTop: 16, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.6 },
+  option: { backgroundColor: C.panel, borderRadius: 10, borderWidth: 1, borderColor: C.line, padding: 14, marginBottom: 8, gap: 2 },
+  tag: { fontFamily: F.b, fontSize: 11.5, color: '#fff', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden', alignSelf: 'flex-start', letterSpacing: 0.3 },
 });

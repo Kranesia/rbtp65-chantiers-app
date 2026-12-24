@@ -68,7 +68,7 @@ export default function EcranValidation() {
                 : <Text style={{ fontSize: 14, fontWeight: '700', color: C.brun }}>✓ Validé</Text>}
             </Ligne>
             {g.saisies.map(x => (
-              <Pressable key={x.id} onPress={() => router.push({ pathname: '/', params: { edit: x.id } })}
+              <Pressable key={x.id} onPress={() => router.push({ pathname: '/saisir', params: { edit: x.id } })}
                 style={({ pressed }) => ({ flexDirection: 'row', gap: 10, paddingVertical: 6, borderTopWidth: 1, borderTopColor: C.soft, opacity: pressed ? 0.6 : 1 })}>
                 <Text style={{ width: 22, fontSize: 15, color: x.valide ? C.brun : C.err, fontWeight: '700' }}>{x.valide ? '✓' : '•'}</Text>
                 <View style={{ flex: 1 }}>

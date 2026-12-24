@@ -3,33 +3,42 @@ import { Tabs } from 'expo-router/tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, View } from 'react-native';
 import { useData } from '../../lib/store';
-import { C } from '../../components/ui';
+import { aValider } from '../../lib/validation';
+import { C, F, useLarge, type NomIcone } from '../../components/ui';
 import { STYLE_ENTETE } from '../../components/entete';
 
-type NomIcone = React.ComponentProps<typeof Ionicons>['name'];
-const icone = (n: NomIcone) => ({ color, size }: { color: unknown; size: number }) => <Ionicons name={n} color={typeof color === "string" ? color : undefined} size={size} />;
+const icone = (actif: NomIcone, inactif: NomIcone) => ({ color, size, focused }: { color: unknown; size: number; focused: boolean }) =>
+  <Ionicons name={focused ? actif : inactif} color={typeof color === 'string' ? color : undefined} size={size} />;
 
+// 5 onglets (Accueil, Saisir, Chantiers, Flotte, Plus). Sur ordinateur : menu latéral.
+// Conducteur : Flotte et Plus seulement.
 export default function Onglets() {
-  const { pret, session, profil } = useData();
-  // Conducteur : onglets Flotte et Compte seulement.
-  const cache = profil?.role === 'conducteur' ? { href: null } : {};
-  if (!pret) return <View style={{ flex: 1, justifyContent: 'center', backgroundColor: C.ink }}><ActivityIndicator color="#fff" /></View>;
+  const { pret, session, profil, saisies, reglages } = useData();
+  const large = useLarge();
+  if (!pret) return <View style={{ flex: 1, justifyContent: 'center', backgroundColor: C.nuit }}><ActivityIndicator color="#fff" /></View>;
   if (!session) return <Redirect href="/login" />;
+  const conducteur = profil?.role === 'conducteur';
+  const cache = conducteur ? { href: null } : {};
+  const nb = profil?.role === 'admin' && reglages.validationHeures !== false ? aValider(saisies).length : 0;
   return (
     <Tabs screenOptions={{
       ...STYLE_ENTETE,
-      tabBarStyle: { backgroundColor: C.ink, borderTopColor: '#444' },
-      tabBarActiveTintColor: C.acc, tabBarInactiveTintColor: '#a7a097',
-      tabBarLabelStyle: { fontSize: 10, letterSpacing: -0.3 },
-      tabBarItemStyle: { paddingHorizontal: 0 },
+      tabBarPosition: large ? 'left' : 'bottom',
+      tabBarVariant: large ? 'material' : 'uikit',
+      tabBarStyle: large
+        ? { backgroundColor: C.nuit, borderRightColor: '#3a3a3a', width: 230, minWidth: 230, maxWidth: 230, paddingTop: 16 }
+        : { backgroundColor: '#ffffff', borderTopColor: C.line, height: 64, paddingTop: 6 },
+      tabBarActiveTintColor: C.acc,
+      tabBarInactiveTintColor: large ? '#b8b2aa' : '#8b857d',
+      tabBarLabelStyle: { fontFamily: F.sb, fontSize: large ? 14 : 11.5 },
+      tabBarItemStyle: large ? { borderRadius: 10, marginHorizontal: 8, marginVertical: 2, justifyContent: 'flex-start' } : undefined,
+      tabBarActiveBackgroundColor: large ? 'rgba(240,135,0,0.14)' : undefined,
     }}>
-      <Tabs.Screen name="index" options={{ ...cache, title: 'Saisir', tabBarIcon: icone('add-circle-outline') }} />
-      <Tabs.Screen name="commandes" options={{ ...cache, title: 'Achats', headerTitle: 'Bons de commande', tabBarIcon: icone('document-text-outline') }} />
-      <Tabs.Screen name="journal" options={{ ...cache, title: 'Journal', tabBarIcon: icone('list-outline') }} />
-      <Tabs.Screen name="recap" options={{ ...cache, title: 'Récap', headerTitle: 'Récapitulatif', tabBarIcon: icone('stats-chart-outline') }} />
-      <Tabs.Screen name="flotte" options={{ title: 'Flotte', headerTitle: 'Flotte et engins', tabBarIcon: icone('car-outline') }} />
-      <Tabs.Screen name="chantiers" options={{ ...cache, title: 'Chantiers', tabBarIcon: icone('business-outline') }} />
-      <Tabs.Screen name="reglages" options={{ title: profil?.role === 'conducteur' ? 'Mon compte' : 'Réglages', tabBarIcon: icone('options-outline') }} />
+      <Tabs.Screen name="index" options={{ ...cache, title: 'Accueil', tabBarIcon: icone('home', 'home-outline'), tabBarBadge: nb || undefined, tabBarBadgeStyle: { backgroundColor: C.acc, color: C.accTxt, fontFamily: F.b } }} />
+      <Tabs.Screen name="saisir" options={{ ...cache, title: 'Saisir', tabBarIcon: icone('add-circle', 'add-circle-outline') }} />
+      <Tabs.Screen name="chantiers" options={{ ...cache, title: 'Chantiers', tabBarIcon: icone('business', 'business-outline') }} />
+      <Tabs.Screen name="flotte" options={{ title: 'Flotte', headerTitle: 'Flotte et engins', tabBarIcon: icone('car', 'car-outline') }} />
+      <Tabs.Screen name="plus" options={{ title: conducteur ? 'Mon compte' : 'Plus', tabBarIcon: icone(conducteur ? 'person-circle' : 'grid', conducteur ? 'person-circle-outline' : 'grid-outline') }} />
     </Tabs>
   );
 }

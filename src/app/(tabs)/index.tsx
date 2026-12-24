@@ -1,272 +1,182 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Text } from 'react-native';
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { useData, useSelection, nouvelId } from '../../lib/store';
+// Accueil : la journée en un coup d'œil, selon le rôle.
+// Chef : son chantier du jour, l'équipe pointée, le rapport, les actions rapides.
+// Responsable : en plus, les chiffres clés (heures à valider, dérapages, factures, flotte) et les chantiers en cours.
+import { useMemo } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { Redirect, router, type Href } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useData, useSelection } from '../../lib/store';
+import { fmtEuro, fmtNum, today } from '../../lib/calc';
+import { alertesBudget } from '../../lib/budget';
+import { controleFactures } from '../../lib/controle';
+import { alertes as alertesFlotte } from '../../lib/flotte';
+import { aValider } from '../../lib/validation';
+import { chantiersEnCours, heuresParSemaine, journee, lundi, salutation } from '../../lib/accueil';
 import {
-  cout, fmtDate, fmtEuro, fmtNum, heuresTravaillees, montantsZone, num, panierDu, today, zoneLabel, zoneOf,
-  type Saisie, type TypeSaisie,
-} from '../../lib/calc';
-import { Bouton, C, Carte, Case, Champ, ChampDate, ChampSuggere, Choix, Ecran, Info, Ligne, Note, Segments, Titre } from '../../components/ui';
-import { EnTete, ListeSaisies, TYPES } from '../../components/commun';
-import { ChampPhotos } from '../../components/photos';
-import { LOUEUR_PARC } from '../../lib/flotte';
+  Badge, Bouton, C, Carte, Choix, Ecran, EtatVide, F, Jauge, LigneListe, SectionTitre, Tuile, useLarge, type NomIcone,
+} from '../../components/ui';
 
-type Form = Record<string, string | boolean>;
-const UNITES = ['t', 'm³', 'm²', 'ml', 'u', 'kg', 'L', 'sac', 'palette', 'forfait'];
-const LUNITES = ['jour', '½ journée', 'heure', 'semaine', 'mois', 'forfait'];
-const PAUSES = ['0', '0.5', '0.75', '1', '1.5'];
-const TACHES = ['Terrassement', 'Réseaux EU/EP', 'Empierrement', 'Enrobés', 'Bordures', 'Maçonnerie', 'Démolition', 'Nettoyage', 'Transport'];
-const UMAT: Record<string, string> = { t: 't', 'm³': 'm³', 'm²': 'm²', ml: 'ml', u: 'u', kg: 'kg', Forfait: 'forfait', L: 'L' };
-const ULOC: Record<string, string> = { j: 'jour', SEM: 'semaine', mois: 'mois', Forfait: 'forfait', h: 'heure' };
+const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const dateLongue = (d = new Date()) => `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}`;
 
-const vierge = (t: TypeSaisie): Form => ({
-  date: today(),
-  ...(t === 'mat' ? { unite: 't' } : {}),
-  ...(t === 'mo' ? { statut: 'Salarié', debut: '07:30', fin: '16:30', pause: '1', heures: '8', panier: true } : {}),
-  ...(t === 'loc' ? { lunite: 'jour' } : {}),
-});
-const AUTRE = '__autre';
-const nomMembre = (m: { prenom: string; nom: string }) => `${m.prenom} ${m.nom}`.trim();
-const sansAccent = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-/** Salarié Costructor dont le nom correspond à ce qui a été tapé (prénom, nom, ou les deux). */
-const salarieCorrespondant = <M extends { prenom: string; nom: string }>(tape: string, equipe: M[]): M | undefined => {
-  const t = sansAccent(tape); if (t.length < 3) return undefined;
-  return equipe.find(m => [m.prenom, m.nom, nomMembre(m), `${m.nom} ${m.prenom}`].some(x => sansAccent(x) === t));
-};
-const str = (v: unknown) => (v == null ? '' : typeof v === 'number' ? String(v).replace('.', ',') : String(v));
+function Action({ icone, titre, detail, lien }: { icone: NomIcone; titre: string; detail: string; lien: Href }) {
+  return (
+    <Pressable onPress={() => router.push(lien)} accessibilityRole="button"
+      style={({ pressed }) => ({ flexGrow: 1, flexBasis: 150, minWidth: 150, backgroundColor: C.panel, borderRadius: 14, borderWidth: 1, borderColor: C.line, padding: 14, gap: 8, opacity: pressed ? 0.75 : 1 })}>
+      <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: C.accDoux, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={icone} size={22} color={C.accFonce} />
+      </View>
+      <Text style={{ fontFamily: F.sb, fontSize: 15.5, color: C.ink }}>{titre}</Text>
+      <Text style={{ fontFamily: F.r, fontSize: 13, color: C.mute }}>{detail}</Text>
+    </Pressable>
+  );
+}
 
-export default function Saisir() {
-  const { saisies, chantiers, catalogue, equipe, reglages, flotte, profil, enregistrerSaisie } = useData();
-  const { cur } = useSelection();
-  const { edit } = useLocalSearchParams<{ edit?: string }>();
-  const [type, setType] = useState<TypeSaisie>('mat');
-  const [f, setF] = useState<Form>(vierge('mat'));
-  const [editId, setEditId] = useState<string>();
-  const [photos, setPhotos] = useState<string[]>([]);
-  const [msg, setMsg] = useState<string>();
+/** Petit histogramme des heures par semaine. */
+function Histogramme({ donnees }: { donnees: { lundi: string; heures: number }[] }) {
+  const max = Math.max(1, ...donnees.map(d => d.heures));
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 130, paddingTop: 18 }}>
+      {donnees.map((d, i) => {
+        const derniere = i === donnees.length - 1;
+        return (
+          <View key={d.lundi} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+            <Text style={{ fontFamily: F.sb, fontSize: 11, color: derniere ? C.accFonce : C.mute }}>{d.heures ? fmtNum(d.heures, 0) : ''}</Text>
+            <View style={{ width: '100%', maxWidth: 34, height: Math.max(3, (d.heures / max) * 84), borderRadius: 6, backgroundColor: derniere ? C.acc : '#d9d3cb' }} />
+            <Text style={{ fontFamily: F.r, fontSize: 11, color: C.mute }}>{d.lundi.slice(8, 10)}/{d.lundi.slice(5, 7)}</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
 
-  // Ouverture d'une saisie à modifier depuis le journal
-  useEffect(() => {
-    if (!edit) return;
-    const e = saisies.find(x => x.id === edit);
-    if (e) {
-      const form: Form = {};
-      for (const [k, v] of Object.entries(e)) if (k !== 'photos') form[k] = typeof v === 'boolean' ? v : str(v);
-      setType(e.type); setF(form); setEditId(e.id); setPhotos(e.photos ?? []);
-    }
-    router.setParams({ edit: undefined });
-  }, [edit, saisies]);
+export default function Accueil() {
+  const d = useData();
+  const { profil, chantiers, saisies, rapports, reglages } = d;
+  const { cur, setCur } = useSelection();
+  const large = useLarge();
+  const auj = today();
+  const admin = profil?.role === 'admin';
 
-  const set = (k: string, v: string | boolean) => setF(p => ({ ...p, [k]: v }));
-  const changerType = (t: TypeSaisie) => { setType(t); setF(vierge(t)); setEditId(undefined); setPhotos([]); };
+  const chantier = chantiers.find(c => c.id === cur && c.statut !== 'terminé');
+  const jour = useMemo(() => (chantier ? journee(saisies, chantier.id, auj) : null), [saisies, chantier, auj]);
+  const rapport = chantier ? rapports.find(r => r.chantier_id === chantier.id && r.date === auj) : undefined;
 
-  const chantierId = editId ? String(f.chantier_id) : cur;
-  const chantier = chantiers.find(c => c.id === chantierId);
-  const zone = chantier?.km != null ? zoneOf(chantier.km) : null;
-  const interim = f.statut === 'Intérimaire';
-
-  const suggestions = (k: keyof Saisie) => [...new Set(saisies.map(e => e[k]).filter(Boolean).map(String))];
-  const derniere = (k: keyof Saisie, v: string) =>
-    saisies.filter(e => e.type === type && String(e[k] ?? '') === v).sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''))[0];
-
-  // Heures et panier recalculés quand début, fin ou pause changent
-  const majHoraire = (k: 'debut' | 'fin' | 'pause', v: string) => setF(p => {
-    const n = { ...p, [k]: v };
-    const h = heuresTravaillees(String(n.debut), String(n.fin), num(n.pause));
-    if (h != null) n.heures = str(h);
-    if (k === 'fin') n.panier = panierDu(v, reglages.panierHeure);
-    return n;
-  });
-
-  const articles = (kind: 'mat' | 'loc') => catalogue.filter(a => a.kind === kind)
-    .sort((a, b) => (a.fournisseur || 'zz').localeCompare(b.fournisseur || 'zz') || a.nom.localeCompare(b.nom))
-    .map(a => ({ value: a.id, label: a.nom, groupe: a.fournisseur || 'Bibliothèque RBTP65', detail: `${a.prix ? fmtEuro(a.prix) : 'prix ?'} / ${a.unite ?? ''}${a.ref ? ' · ' + a.ref : ''}` }));
-  const choisirArticle = (id: string) => {
-    const a = catalogue.find(x => x.id === id); if (!a) return;
-    if (type === 'mat') setF(p => ({ ...p, produit: id, designation: a.nom, unite: UMAT[a.unite ?? ''] ?? a.unite ?? 'u', pu: str(a.prix || ''), fournisseur: a.fournisseur || str(p.fournisseur) }));
-    else setF(p => ({ ...p, produit: id, materiel: a.nom, lunite: ULOC[a.unite ?? ''] ?? a.unite ?? 'jour', pu: str(a.prix || ''), loueur: a.fournisseur || str(p.loueur) }));
-  };
-
-  // Engins et véhicules de l'entreprise : coût interne par jour, loueur « RBTP65 (parc) ».
-  const parc = flotte.filter(v => v.actif)
-    .map(v => ({ value: v.id, label: v.nom, groupe: v.categorie, detail: v.coutJour ? `${fmtEuro(v.coutJour)} / jour` : 'coût / jour à renseigner sur la fiche' }));
-  const choisirParc = (id: string) => {
-    const v = flotte.find(x => x.id === id); if (!v) return;
-    setF(p => ({ ...p, vehicule: id, produit: '', materiel: v.nom, loueur: LOUEUR_PARC, lunite: 'jour', pu: str(v.coutJour ?? ''), transport: '' }));
-  };
-
-  const saisie = useMemo<Saisie>(() => {
-    const nums = ['qte', 'pu', 'heures', 'taux', 'coef', 'pause', 'duree', 'transport'];
-    const o: any = { id: editId ?? '', chantier_id: chantierId, type };
-    for (const [k, v] of Object.entries(f)) o[k] = typeof v === 'boolean' ? v : nums.includes(k) ? (v === '' ? undefined : num(v)) : v;
-    if (photos.length) o.photos = photos; else delete o.photos;
-    if (!o.vehicule) delete o.vehicule;
-    if (type === 'mo') {
-      if (!interim) { delete o.agence; delete o.coef; }
-      if (interim || !o.costructor_user || o.costructor_user === AUTRE) delete o.costructor_user;
-      const ancien = editId ? saisies.find(x => x.id === editId) : undefined;
-      if (ancien && ancien.zone !== undefined) Object.assign(o, { zone: ancien.zone, km: ancien.km, panierMt: ancien.panierMt, trajetMt: ancien.trajetMt, transportMt: ancien.transportMt });
-      else {
-        const m = montantsZone(reglages, zone);
-        Object.assign(o, { zone, km: chantier?.km ?? null, panierMt: reglages.panier, trajetMt: m.trajet, transportMt: m.transport });
-      }
-    }
-    return o as Saisie;
-  }, [f, type, editId, chantierId, interim, zone, chantier, reglages, saisies, photos]);
-
-  const requis: Record<TypeSaisie, [string, string][]> = {
-    mat: [['designation', 'Désignation'], ['qte', 'Quantité']],
-    mo: [['salarie', 'Nom'], ['heures', 'Heures']],
-    loc: [['materiel', 'Engin'], ['duree', 'Durée']],
-  };
-
-  const enregistrer = () => {
-    if (!chantierId) { setMsg('Choisissez d\'abord un chantier.'); return; }
-    const manque = requis[type].find(([k]) => !f[k]);
-    if (manque) { setMsg(`Champ obligatoire : ${manque[1]}`); return; }
-    enregistrerSaisie({ ...saisie, id: editId ?? nouvelId() });
-    setMsg(editId ? 'Modification enregistrée.' : 'Saisie enregistrée.');
-    // On garde la date et le contexte pour enchaîner la saisie suivante
-    const garder: Record<TypeSaisie, string[]> = {
-      mat: ['date', 'fournisseur', 'unite'],
-      mo: ['date', 'statut', 'agence', 'coef', 'debut', 'fin', 'pause', 'heures', 'tache', 'panier'],
-      loc: ['date', 'loueur', 'lunite'],
+  const stats = useMemo(() => {
+    if (!admin) return null;
+    const semaine = heuresParSemaine(saisies, auj, 8);
+    const l0 = lundi(auj);
+    const personnesSemaine = new Set(saisies.filter(s => s.type === 'mo' && !s.supprime && s.date >= l0).map(s => s.costructor_user || s.salarie)).size;
+    return {
+      semaine, personnesSemaine,
+      aValider: reglages.validationHeures !== false ? aValider(saisies).length : 0,
+      budget: alertesBudget(chantiers, d.devis, saisies),
+      factures: controleFactures(d.factures, d.commandes, saisies, d.fournisseurs.map(f => ({ id: f.id ?? '', nom: f.nom })), auj).filter(l => l.etat !== 'ok'),
+      flotte: alertesFlotte(d.flotte, d.journalFlotte, auj),
+      enCours: chantiersEnCours(chantiers, saisies, d.devis, auj),
     };
-    setF(p => ({ ...vierge(type), ...Object.fromEntries(garder[type].filter(k => p[k] !== undefined).map(k => [k, p[k]])) }));
-    setEditId(undefined); setPhotos([]);
-  };
-
-  const duJour = saisies
-    .filter(e => e.date === f.date && (!cur || e.chantier_id === cur))
-    .sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''));
-  const montant = cout(saisie);
-  const m = montantsZone(reglages, zone);
+  }, [admin, saisies, auj, reglages, chantiers, d.devis, d.factures, d.commandes, d.fournisseurs, d.flotte, d.journalFlotte]);
 
   if (profil?.role === 'conducteur') return <Redirect href="/flotte" />;
+  const prenom = (profil?.nom ?? '').split(' ')[0];
+  const chantiersOpt = chantiers.filter(c => c.statut !== 'terminé').map(c => ({ value: c.id, label: c.nom, detail: c.ville }));
+
   return (
     <Ecran>
-      <EnTete tous={false} />
-      <Ligne>
-        <Bouton titre="Rapport de chantier du jour" onPress={() => router.push('/rapport')} />
-        <Bouton petit titre="Tous les rapports" onPress={() => router.push('/rapports')} />
-      </Ligne>
-      <Carte>
-        <Segments value={type} onChange={changerType}
-          options={(['mat', 'mo', 'loc'] as const).map(t => ({ value: t, label: TYPES[t] }))} />
-        <Titre>{editId ? 'Modifier la saisie' : type === 'mat' ? 'Matériaux et fournitures' : type === 'mo' ? 'Feuille d\'heures' : 'Location d\'engins'}</Titre>
-        {!chantierId && <Note>Choisissez un chantier en haut de l'écran.</Note>}
-        <Ligne>
-          <ChampDate label="Date" value={String(f.date)} onChange={v => set('date', v)} />
-        </Ligne>
+      <View style={{ gap: 2 }}>
+        <Text style={{ fontFamily: F.titre, fontSize: large ? 30 : 26, color: C.ink, letterSpacing: -0.4 }}>{salutation()}{prenom ? ` ${prenom}` : ''}</Text>
+        <Text style={{ fontFamily: F.r, fontSize: 15, color: C.mute }}>{dateLongue().replace(/^./, c => c.toUpperCase())}{!d.enLigne ? ' · hors ligne' : d.enAttente ? ` · ${d.enAttente} envoi${d.enAttente > 1 ? 's' : ''} en attente` : ''}</Text>
+      </View>
 
-        {type === 'mat' && <>
-          <Choix label="Catalogue Costructor" value={String(f.produit ?? '')} options={articles('mat')} onChange={choisirArticle} recherche placeholder="Choisir un article (ou saisir à la main)" />
-          <ChampSuggere label="Désignation" requis value={String(f.designation ?? '')} onChangeText={v => set('designation', v)} suggestions={suggestions('designation')}
-            onBlur={() => { const p = derniere('designation', String(f.designation ?? '')); if (p && !f.pu) setF(x => ({ ...x, pu: str(p.pu), fournisseur: x.fournisseur || str(p.fournisseur), unite: p.unite ?? x.unite })); }} />
-          <Ligne>
-            <Champ label="Quantité" requis value={String(f.qte ?? '')} onChangeText={v => set('qte', v)} clavier="decimal-pad" />
-            <Choix label="Unité" value={String(f.unite ?? '')} options={UNITES.map(u => ({ value: u, label: u }))} onChange={v => set('unite', v)} />
-          </Ligne>
-          <Ligne>
-            <Champ label="Prix unitaire HT (€)" value={String(f.pu ?? '')} onChangeText={v => set('pu', v)} clavier="decimal-pad" />
-            <ChampSuggere label="Fournisseur" value={String(f.fournisseur ?? '')} onChangeText={v => set('fournisseur', v)} suggestions={suggestions('fournisseur')} />
-          </Ligne>
-          <Champ label="N° bon de livraison" value={String(f.bon ?? '')} onChangeText={v => set('bon', v)} />
-          <ChampPhotos label="Photo du bon de livraison" valeur={photos} onChange={setPhotos} dossier="bl" max={4} aide="Photographiez le bon signé : il servira à vérifier la facture du fournisseur." />
-        </>}
+      {stats && (
+        <>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+            <Tuile icone="checkmark-done-outline" titre="Heures à valider" valeur={String(stats.aValider)} ton={stats.aValider ? 'alerte' : 'ok'}
+              detail={stats.aValider ? 'avant envoi dans Costructor' : 'tout est validé'} onPress={() => router.push('/validation')} />
+            <Tuile icone="time-outline" titre="Heures cette semaine" valeur={`${fmtNum(stats.semaine[stats.semaine.length - 1].heures, 0)} h`}
+              detail={`${stats.personnesSemaine} personne${stats.personnesSemaine > 1 ? 's' : ''}`} onPress={() => router.push('/recap')} />
+            <Tuile icone="trending-up-outline" titre="Chantiers qui dérapent" valeur={String(new Set(stats.budget.map(a => a.chantierId)).size)}
+              ton={stats.budget.length ? 'danger' : 'ok'} detail={stats.budget[0]?.message ?? 'budgets tenus'} onPress={() => router.push('/recap')} />
+            <Tuile icone="receipt-outline" titre="Factures à regarder" valeur={String(stats.factures.length)} ton={stats.factures.length ? 'alerte' : 'ok'}
+              detail={stats.factures[0] ? `${stats.factures[0].fournisseur}` : 'rien à signaler'} onPress={() => router.push('/factures')} />
+            <Tuile icone="car-outline" titre="Flotte à surveiller" valeur={String(stats.flotte.length)} ton={stats.flotte.some(a => a.etat === 'depasse') ? 'danger' : stats.flotte.length ? 'alerte' : 'ok'}
+              detail={stats.flotte[0] ? `${stats.flotte[0].vehicule.nom} · ${stats.flotte[0].libelle}` : 'échéances à jour'} onPress={() => router.push('/flotte')} />
+          </View>
+        </>
+      )}
 
-        {type === 'mo' && <>
-          {!editId && <Bouton titre="Saisir toute l'équipe d'un coup" onPress={() => router.push('/equipe')} />}
-          <Ligne>
-            <Choix label="Statut" value={String(f.statut)} options={[{ value: 'Salarié', label: 'Salarié' }, { value: 'Intérimaire', label: 'Intérimaire' }]} onChange={v => set('statut', v)} />
-            {!interim && equipe.length > 0 && (
-              <Choix label="Salarié" value={String(f.costructor_user || (f.salarie ? AUTRE : ''))} recherche placeholder="Choisir dans l'équipe"
-                options={[...equipe.map(m => ({ value: m.id, label: nomMembre(m) })), { value: AUTRE, label: 'Autre (non envoyé dans Costructor)' }]}
-                onChange={v => {
-                  if (v === AUTRE) { setF(p => ({ ...p, costructor_user: AUTRE, salarie: '' })); return; }
-                  const nom = nomMembre(equipe.find(m => m.id === v)!);
-                  const p = derniere('salarie', nom);
-                  setF(x => ({ ...x, costructor_user: v, salarie: nom, taux: x.taux || str(p?.taux) }));
-                }} />
+      <View style={{ flexDirection: large ? 'row' : 'column', gap: large ? 18 : 14, alignItems: 'flex-start' }}>
+        <View style={{ flex: large ? 1.1 : undefined, width: large ? undefined : '100%', gap: 12 }}>
+          <SectionTitre>Aujourd'hui sur le chantier</SectionTitre>
+          <Carte>
+            <Choix label="Chantier" value={chantier?.id ?? ''} options={chantiersOpt} onChange={setCur} recherche placeholder="Choisir le chantier du jour" />
+            {!chantier ? (
+              <EtatVide icone="business-outline" titre="Aucun chantier choisi" texte="Choisissez le chantier du jour pour voir l'équipe pointée et le rapport." />
+            ) : (
+              <>
+                <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+                  <Badge icone="people" texte={`${jour!.personnes.length} pointé${jour!.personnes.length > 1 ? 's' : ''} · ${fmtNum(jour!.heures)} h`} ton={jour!.personnes.length ? 'ok' : 'neutre'} />
+                  <Badge icone="document-text" texte={rapport ? 'Rapport fait' : 'Rapport à faire'} ton={rapport ? 'ok' : 'alerte'} />
+                  {jour!.livraisons ? <Badge icone="cube" texte={`${jour!.livraisons} livraison${jour!.livraisons > 1 ? 's' : ''}`} ton="info" /> : null}
+                </View>
+                {jour!.personnes.length ? (
+                  <View>
+                    {jour!.personnes.map((p, i) => (
+                      <LigneListe key={p.nom} icone={p.interim ? 'person-outline' : 'person'} titre={p.nom} sousTitre={p.interim ? 'Intérim' : 'Salarié'}
+                        droite={`${fmtNum(p.heures)} h`} derniere={i === jour!.personnes.length - 1} />
+                    ))}
+                  </View>
+                ) : (
+                  <EtatVide icone="people-outline" titre="Personne n'est pointé aujourd'hui"
+                    action={<Bouton type="principal" icone="people" titre="Saisir les heures de l'équipe" onPress={() => router.push('/equipe')} />} />
+                )}
+              </>
             )}
-            {(interim || equipe.length === 0 || f.costructor_user === AUTRE || (!f.costructor_user && f.salarie)) && (
-            <ChampSuggere label="Nom" requis value={String(f.salarie ?? '')} onChangeText={v => set('salarie', v)} suggestions={suggestions('salarie')}
-              onBlur={() => { const p = derniere('salarie', String(f.salarie ?? '')); if (p) setF(x => ({ ...x, taux: x.taux || str(p.taux), statut: p.statut ?? x.statut, agence: x.agence || str(p.agence), coef: x.coef || str(p.coef) })); }} />
-            )}
-          </Ligne>
-          {!interim && f.costructor_user && f.costructor_user !== AUTRE ? <Note>Heures envoyées dans sa feuille d'heures Costructor à la prochaine synchronisation (6 h, 12 h ou 17 h), pointage à valider.</Note> : null}
-          {(() => {
-            const m = interim || f.costructor_user === AUTRE ? salarieCorrespondant(String(f.salarie ?? ''), equipe) : undefined;
-            return m ? (
-              <Info>
-                <Text style={{ fontSize: 15, fontWeight: '700', color: C.ink }}>{nomMembre(m)} est salarié dans Costructor.</Text>
-                <Text style={{ fontSize: 14, color: C.mute }}>{interim ? 'En intérimaire, ses heures ne vont pas dans sa feuille d\'heures.' : 'Avec « Autre », ses heures ne sont pas envoyées.'}</Text>
-                <Bouton petit type="principal" titre="Le passer en salarié" onPress={() => setF(x => {
-                  const { agence: _a, coef: _c, ...reste } = x;
-                  return { ...reste, statut: 'Salarié', costructor_user: m.id, salarie: nomMembre(m) };
-                })} />
-              </Info>
-            ) : null;
-          })()}
-          {interim ? <Note>Intérim : un intérimaire n'a pas de compte Costructor, donc pas de feuille d'heures. Ses heures et son coût vont sur le chantier Costructor (heures manuelles) à la prochaine synchronisation.</Note> : null}
-          {interim && <Ligne>
-            <ChampSuggere label="Agence d'intérim" value={String(f.agence ?? '')} onChangeText={v => set('agence', v)}
-              suggestions={[...reglages.agences.map(a => a.nom), ...suggestions('agence')]}
-              onBlur={() => { const a = reglages.agences.find(x => x.nom.toLowerCase() === String(f.agence ?? '').toLowerCase()); if (a?.coef) set('coef', str(a.coef)); }} />
-            <Champ label="Coefficient agence" value={String(f.coef ?? '')} onChangeText={v => set('coef', v)} clavier="decimal-pad" placeholder="Ex. 2,05" />
-          </Ligne>}
-          <Ligne>
-            <ChampDate mode="time" label="Début" value={String(f.debut ?? '')} onChange={v => majHoraire('debut', v)} />
-            <ChampDate mode="time" label="Fin" value={String(f.fin ?? '')} onChange={v => majHoraire('fin', v)} />
-            <Choix label="Pause" value={String(f.pause ?? '1')} options={PAUSES.map(p => ({ value: p, label: p === '0' ? 'Aucune' : `${p.replace('.', ',')} h` }))} onChange={v => majHoraire('pause', v)} />
-          </Ligne>
-          <Ligne>
-            <Champ label="Heures travaillées" requis value={String(f.heures ?? '')} onChangeText={v => set('heures', v)} clavier="decimal-pad" />
-            <Champ label={interim ? 'Salaire brut horaire (€/h)' : 'Coût horaire chargé (€/h)'} value={String(f.taux ?? '')} onChangeText={v => set('taux', v)} clavier="decimal-pad" />
-          </Ligne>
-          <ChampSuggere label="Tâche" value={String(f.tache ?? '')} onChangeText={v => set('tache', v)} suggestions={[...new Set([...suggestions('tache'), ...TACHES])]} />
-          <Case label={`Panier repas (auto si fin après ${reglages.panierHeure.replace(':', 'h')})`} value={Boolean(f.panier)} onChange={v => set('panier', v)} />
-          <Info>
-            {chantier?.km != null ? <>
-              <Text style={{ fontSize: 17, fontWeight: '700' }}>{zoneLabel(zone)} · {fmtNum(chantier.km, 1)} km de {reglages.depart.nom}</Text>
-              <Text style={{ fontSize: 14, color: C.mute }}>Trajet {fmtEuro(m.trajet)} · transport {fmtEuro(m.transport)} · panier {fmtEuro(reglages.panier)}</Text>
-            </> : <Text style={{ fontSize: 15 }}>Zone inconnue : indiquez la commune du chantier.</Text>}
-          </Info>
-        </>}
+          </Carte>
+        </View>
 
-        {type === 'loc' && <>
-          {parc.length > 0 && <Choix label="Engin de l'entreprise" value={String(f.vehicule ?? '')} options={parc} onChange={choisirParc} recherche placeholder="Choisir dans le parc RBTP65" />}
-          <Choix label="Catalogue Costructor (location)" value={String(f.produit ?? '')} options={articles('loc')} onChange={id => { set('vehicule', ''); choisirArticle(id); }} recherche placeholder="Choisir un engin loué (ou saisir à la main)" />
-          <ChampSuggere label="Engin / matériel" requis value={String(f.materiel ?? '')} onChangeText={v => set('materiel', v)} suggestions={suggestions('materiel')} />
-          <Ligne>
-            <Champ label="Durée" requis value={String(f.duree ?? '')} onChangeText={v => set('duree', v)} clavier="decimal-pad" />
-            <Choix label="Unité" value={String(f.lunite ?? 'jour')} options={LUNITES.map(u => ({ value: u, label: u }))} onChange={v => set('lunite', v)} />
-          </Ligne>
-          <Ligne>
-            <Champ label="Prix unitaire HT (€)" value={String(f.pu ?? '')} onChangeText={v => set('pu', v)} clavier="decimal-pad" />
-            <Champ label="Transport aller/retour (€)" value={String(f.transport ?? '')} onChangeText={v => set('transport', v)} clavier="decimal-pad" />
-          </Ligne>
-          <Ligne>
-            <ChampSuggere label="Loueur" value={String(f.loueur ?? '')} onChangeText={v => set('loueur', v)} suggestions={suggestions('loueur')} />
-            <Champ label="N° bon / contrat" value={String(f.bon ?? '')} onChangeText={v => set('bon', v)} />
-          </Ligne>
-          <Case label="Avec chauffeur" value={Boolean(f.chauffeur)} onChange={v => set('chauffeur', v)} />
-        </>}
+        <View style={{ flex: large ? 1 : undefined, width: large ? undefined : '100%', gap: 12 }}>
+          <SectionTitre>Actions rapides</SectionTitre>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+            <Action icone="people" titre="Heures de l'équipe" detail="Tout le monde en une fois" lien="/equipe" />
+            <Action icone="document-text" titre={rapport ? 'Rapport du jour' : 'Faire le rapport'} detail="Météo, travaux, photos" lien="/rapport" />
+            <Action icone="cube" titre="Livraison" detail="Matériaux, photo du BL" lien={{ pathname: '/saisir', params: { type: 'mat' } }} />
+            <Action icone="cart" titre="Bon de commande" detail="PDF pour le fournisseur" lien={{ pathname: '/commande', params: { id: 'nouveau' } }} />
+          </View>
+        </View>
+      </View>
 
-        <Champ label="Remarque" multiline value={String(f.note ?? '')} onChangeText={v => set('note', v)} />
-        <Ligne style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={{ fontSize: 15, color: C.mute }}>Montant HT <Text style={{ fontSize: 21, fontWeight: '700', color: C.ink }}>{montant ? fmtEuro(montant) : '—'}</Text></Text>
-          <Ligne>
-            {editId && <Bouton titre="Annuler" onPress={() => changerType(type)} />}
-            <Bouton type="principal" titre={editId ? 'Enregistrer la modification' : 'Enregistrer'} onPress={enregistrer} />
-          </Ligne>
-        </Ligne>
-        {msg ? <Text style={{ fontSize: 15, color: msg.startsWith('Champ') || msg.startsWith('Choisissez') ? C.err : C.ink }}>{msg}</Text> : null}
-      </Carte>
-      <Carte>
-        <Titre>Saisies du {fmtDate(String(f.date))}</Titre>
-        <ListeSaisies saisies={duJour} />
-      </Carte>
+      {stats && (
+        <View style={{ flexDirection: large ? 'row' : 'column', gap: large ? 18 : 14, alignItems: 'flex-start' }}>
+          <View style={{ flex: large ? 1 : undefined, width: large ? undefined : '100%', gap: 12 }}>
+            <SectionTitre>Heures par semaine</SectionTitre>
+            <Carte><Histogramme donnees={stats.semaine} /></Carte>
+          </View>
+          <View style={{ flex: large ? 1.1 : undefined, width: large ? undefined : '100%', gap: 12 }}>
+            <SectionTitre action={<Bouton type="discret" petit titre="Tous" onPress={() => router.push('/chantiers')} />}>Chantiers en cours</SectionTitre>
+            <Carte style={{ paddingVertical: 6, gap: 0 }}>
+              {!stats.enCours.length ? <EtatVide icone="business-outline" titre="Aucun chantier en cours" action={<Bouton titre="Créer un chantier" icone="add" onPress={() => router.push('/chantiers')} />} /> : null}
+              {stats.enCours.slice(0, 6).map((r, i, l) => (
+                <Pressable key={r.chantier.id} onPress={() => { setCur(r.chantier.id); router.push('/recap'); }}
+                  style={({ pressed }) => ({ paddingVertical: 12, gap: 6, borderBottomWidth: i === l.length - 1 ? 0 : 1, borderBottomColor: C.line, opacity: pressed ? 0.6 : 1 })}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                    <Text style={{ fontFamily: F.sb, fontSize: 15.5, color: C.ink, flexShrink: 1 }} numberOfLines={1}>{r.chantier.nom}</Text>
+                    <Text style={{ fontFamily: F.sb, fontSize: 14, color: r.consomme != null && r.consomme > 1 ? C.err : C.ink }}>
+                      {r.consomme != null ? `${Math.round(r.consomme * 100)} % du budget` : fmtEuro(r.coutTotal)}
+                    </Text>
+                  </View>
+                  {r.consomme != null ? <Jauge part={r.consomme} /> : null}
+                  <Text style={{ fontFamily: F.r, fontSize: 13, color: C.mute }}>
+                    {fmtNum(r.heuresSemaine)} h cette semaine{r.margeProjetee != null ? ` · marge projetée ${fmtEuro(r.margeProjetee)}` : ' · pas de devis relié'}
+                  </Text>
+                </Pressable>
+              ))}
+            </Carte>
+          </View>
+        </View>
+      )}
     </Ecran>
   );
 }

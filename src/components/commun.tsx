@@ -66,7 +66,7 @@ export function ListeSaisies({ saisies, nomChantier }: { saisies: Saisie[]; nomC
             {(b || nomChantier || e.note) ? <Text style={s.note}>{[nomChantier?.(e.chantier_id), b, e.note].filter(Boolean).join(' — ')}</Text> : null}
             {e.photos?.length ? <Ligne>{e.photos.map(p => <Vignette key={p} chemin={p} taille={56} onPress={() => setGrande(p)} />)}</Ligne> : null}
             <Ligne style={{ justifyContent: 'flex-end' }}>
-              <Bouton petit titre="Modifier" onPress={() => router.navigate({ pathname: '/', params: { edit: e.id } })} />
+              <Bouton petit titre="Modifier" onPress={() => router.navigate({ pathname: '/saisir', params: { edit: e.id } })} />
               <Bouton petit type={confirmer === e.id ? 'principal' : 'danger'} titre={confirmer === e.id ? 'Confirmer' : 'Supprimer'}
                 onPress={() => {
                   if (confirmer === e.id) { supprimerSaisie(e.id); setConfirmer(undefined); }
