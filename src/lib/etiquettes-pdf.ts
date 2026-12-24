@@ -33,13 +33,28 @@ export async function genererEtiquettes(articles: ArticleStock[], libelleEmplace
     const taille = lh - 22, cell = taille / m.length, qx = x + 9, qy = y + 9;
     m.forEach((ligne, r) => ligne.forEach((noir, c) => { if (noir) p.drawRectangle({ x: qx + c * cell, y: qy + taille - (r + 1) * cell, width: cell + 0.05, height: cell + 0.05, color: ENCRE }); }));
     // Texte
+    const dia = /Ø\s?(\d+(?:\/\d+)?)/.exec(a.nom)?.[1];
+    const basTexte = dia ? y + 50 : y + 27; // place gardée en bas pour le diamètre
     const tx = qx + taille + 8, tw = x + lw - 9 - tx;
-    const lignes = couper(a.nom, T, 10, tw).slice(0, 3);
-    lignes.forEach((l, j) => ecrire(p, l, tx, y + lh - 22 - j * 11.5, { police: T, taille: 10 }));
-    let yy = y + lh - 24 - lignes.length * 11.5;
-    if (a.ref) { ecrire(p, `Réf. ${a.ref}`, tx, yy, { taille: 7.5, couleur: GRIS }); yy -= 10; }
-    ecrire(p, `Unité : ${a.unite}`, tx, yy, { taille: 7.5, couleur: GRIS });
+    // Taille du nom ajustée pour qu'il tienne en entier (diamètre compris), sans couper un mot.
+    const mots = a.nom.split(/\s+/);
+    let taillePolice = 7, lignes = couper(a.nom, T, 7, tw);
+    for (const t of [10.5, 9.5, 8.5, 7.5]) {
+      const l = couper(a.nom, T, t, tw);
+      if (l.length <= (dia ? 3 : 4) && mots.every(m => T.widthOfTextAtSize(m, t) <= tw)) { taillePolice = t; lignes = l; break; }
+    }
+    const interligne = taillePolice * 1.12;
+    lignes.slice(0, 5).forEach((l, j) => ecrire(p, l, tx, y + lh - 22 - j * interligne, { police: T, taille: taillePolice }));
+    let yy = y + lh - 24 - Math.min(lignes.length, 5) * interligne;
+    // Référence et unité seulement s'il reste la place (le nom passe avant).
+    if (a.ref && yy - 10 > basTexte) { ecrire(p, `Réf. ${a.ref}`, tx, yy, { taille: 7.5, couleur: GRIS }); yy -= 10; }
+    if (yy > basTexte) ecrire(p, `Unité : ${a.unite}`, tx, yy, { taille: 7.5, couleur: GRIS });
     ecrire(p, libelleEmplacement(a), tx, y + 18, { police: G, taille: 7.5 });
+    // Diamètre en gros (tubes, raccords, regards), sur sa propre ligne : repérable d'un coup d'œil au dépôt.
+    if (dia) {
+      const t = Math.min(20, 20 * tw / T.widthOfTextAtSize(`Ø${dia}`, 20));
+      ecrire(p, `Ø${dia}`, tx, y + 29, { police: T, taille: t, couleur: ORANGE });
+    }
     ecrire(p, 'RBTP65 · stock', tx, y + 9, { taille: 6.5, couleur: GRIS });
     void R;
   });
