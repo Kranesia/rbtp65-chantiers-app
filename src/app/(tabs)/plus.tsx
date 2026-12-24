@@ -21,6 +21,7 @@ export default function Plus() {
       { icone: 'people-outline', titre: "Heures de l'équipe", sousTitre: 'Toute l\'équipe en une fois', lien: '/equipe' },
       { icone: 'document-text-outline', titre: 'Rapports de chantier', sousTitre: 'Rapports journaliers et PDF', lien: '/rapports' },
       { icone: 'cart-outline', titre: 'Bons de commande', sousTitre: 'Commandes fournisseurs en PDF', lien: '/commandes' },
+      { icone: 'file-tray-full-outline', titre: 'Stock du dépôt', sousTitre: 'Entrées, sorties chantier, inventaire', lien: '/stock' },
       { icone: 'list-outline', titre: 'Journal des saisies', sousTitre: 'Recherche, filtres, export', lien: '/journal' },
       { icone: 'stats-chart-outline', titre: 'Récapitulatif', sousTitre: 'Totaux, budget prévu / réel', lien: '/recap' },
       { icone: 'create-outline', titre: "Relevés d'intérim", sousTitre: 'Par semaine, signés au doigt', lien: '/releve' },

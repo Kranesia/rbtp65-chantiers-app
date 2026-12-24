@@ -11,6 +11,7 @@ import { alertesBudget } from '../../lib/budget';
 import { controleFactures } from '../../lib/controle';
 import { alertes as alertesFlotte } from '../../lib/flotte';
 import { aValider } from '../../lib/validation';
+import { stockBas } from '../../lib/stock';
 import { chantiersEnCours, heuresParSemaine, journee, lundi, salutation } from '../../lib/accueil';
 import {
   Badge, Bouton, C, Carte, Choix, Ecran, EtatVide, F, Jauge, LigneListe, SectionTitre, Tuile, useLarge, type NomIcone,
@@ -73,11 +74,12 @@ export default function Accueil() {
       semaine, personnesSemaine,
       aValider: reglages.validationHeures !== false ? aValider(saisies).length : 0,
       budget: alertesBudget(chantiers, d.devis, saisies),
-      factures: controleFactures(d.factures, d.commandes, saisies, d.fournisseurs.map(f => ({ id: f.id ?? '', nom: f.nom })), auj).filter(l => l.etat !== 'ok'),
+      factures: controleFactures(d.factures, d.commandes, saisies, d.fournisseurs.map(f => ({ id: f.id ?? '', nom: f.nom })), auj, undefined, undefined, d.stockMouvements).filter(l => l.etat !== 'ok'),
+      stock: stockBas(d.stockArticles, d.stockMouvements),
       flotte: alertesFlotte(d.flotte, d.journalFlotte, auj),
       enCours: chantiersEnCours(chantiers, saisies, d.devis, auj),
     };
-  }, [admin, saisies, auj, reglages, chantiers, d.devis, d.factures, d.commandes, d.fournisseurs, d.flotte, d.journalFlotte]);
+  }, [admin, saisies, auj, reglages, chantiers, d.devis, d.factures, d.commandes, d.fournisseurs, d.flotte, d.journalFlotte, d.stockArticles, d.stockMouvements]);
 
   if (profil?.role === 'conducteur') return <Redirect href="/flotte" />;
   const prenom = (profil?.nom ?? '').split(' ')[0];
@@ -103,6 +105,8 @@ export default function Accueil() {
               detail={stats.factures[0] ? `${stats.factures[0].fournisseur}` : 'rien à signaler'} onPress={() => router.push('/factures')} />
             <Tuile icone="car-outline" titre="Flotte à surveiller" valeur={String(stats.flotte.length)} ton={stats.flotte.some(a => a.etat === 'depasse') ? 'danger' : stats.flotte.length ? 'alerte' : 'ok'}
               detail={stats.flotte[0] ? `${stats.flotte[0].vehicule.nom} · ${stats.flotte[0].libelle}` : 'échéances à jour'} onPress={() => router.push('/flotte')} />
+            {d.stockArticles.length ? <Tuile icone="cube-outline" titre="Stock bas" valeur={String(stats.stock.length)} ton={stats.stock.some(x => x.etat.qte <= 0) ? 'danger' : stats.stock.length ? 'alerte' : 'ok'}
+              detail={stats.stock[0] ? `${stats.stock[0].article.nom} : ${fmtNum(stats.stock[0].etat.qte)} ${stats.stock[0].article.unite}` : 'au-dessus des seuils'} onPress={() => router.push('/stock')} /> : null}
           </View>
         </>
       )}
@@ -144,6 +148,8 @@ export default function Accueil() {
             <Action icone="document-text" titre={rapport ? 'Rapport du jour' : 'Faire le rapport'} detail="Météo, travaux, photos" lien="/rapport" />
             <Action icone="cube" titre="Livraison" detail="Matériaux, photo du BL" lien={{ pathname: '/saisir', params: { type: 'mat' } }} />
             <Action icone="cart" titre="Bon de commande" detail="PDF pour le fournisseur" lien={{ pathname: '/commande', params: { id: 'nouveau' } }} />
+            <Action icone="file-tray-stacked" titre="Sortie de stock" detail="Du dépôt vers le chantier" lien={{ pathname: '/stock-mouvement', params: { type: 'sortie' } }} />
+            <Action icone="file-tray-full" titre="Stock du dépôt" detail="Entrées, inventaire, alertes" lien="/stock" />
           </View>
         </View>
       </View>

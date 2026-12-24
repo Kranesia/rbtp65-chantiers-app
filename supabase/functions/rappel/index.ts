@@ -8,6 +8,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { alertes, messageFlotte, type Evenement, type Vehicule } from '../../../src/lib/flotte.ts';
 import { alertesBudget } from '../../../src/lib/budget.ts';
 import type { Saisie } from '../../../src/lib/calc.ts';
+import { stockBas, type ArticleStock, type MouvementStock } from '../../../src/lib/stock.ts';
 
 const rep = (corps: unknown, status = 200) => new Response(JSON.stringify(corps), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -59,6 +60,15 @@ Deno.serve(async (req) => {
     const { data: deja } = toutes.length ? await db.from('alertes_envoyees').select('cle').in('cle', toutes.map((a) => `${a.chantierId}:${a.cle}`)) : { data: [] };
     const envoyees = new Set((deja ?? []).map((x) => x.cle));
     for (const a of toutes) if (!envoyees.has(`${a.chantierId}:${a.cle}`)) nouvellesAlertes.push({ cle: `${a.chantierId}:${a.cle}`, message: a.message });
+    // Le lundi : articles du dépôt à (ou sous) leur seuil d'alerte.
+    if (t.lundi || b.lundi) {
+      const { data: sa } = await db.from('stock_articles').select('id, data').eq('supprime', false);
+      const { data: sm } = await db.from('stock_mouvements').select('id, article_id, date, data, updated_at').eq('supprime', false);
+      const articles = (sa ?? []).map((r) => ({ actif: true, unite: 'u', ...r.data, id: r.id }) as ArticleStock);
+      const mouvements = (sm ?? []).map((r) => ({ ...r.data, id: r.id, article_id: r.article_id, date: r.date, updated_at: r.updated_at }) as MouvementStock);
+      const bas = stockBas(articles, mouvements);
+      if (bas.length) lignesAdmin.push(`Stock bas : ${bas.slice(0, 3).map((x) => `${x.article.nom} (${x.etat.qte} ${x.article.unite})`).join(', ')}${bas.length > 3 ? ` et ${bas.length - 3} autre(s)` : ''}.`);
+    }
     if (nouvellesAlertes.length) lignesAdmin.push(`Budget : ${nouvellesAlertes.slice(0, 3).map((a) => a.message).join(' ; ')}${nouvellesAlertes.length > 3 ? ` et ${nouvellesAlertes.length - 3} autre(s)` : ''}.`);
   }
   const { data: heures } = await db.from('saisies').select('created_by').eq('type', 'mo').eq('date', t.jour).eq('supprime', false);

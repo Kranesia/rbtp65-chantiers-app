@@ -34,4 +34,11 @@ describe('contrôle des factures', () => {
     const r = controleFactures([fac({ doublon: true })], [c({ saisiesCreees: true }), c({ id: 'b2', statut: 'envoyée' })], [mat({})], connus, '2026-12-22');
     expect(r[0]).toMatchObject({ attendu: 1500, etat: 'doublon' });
   });
+
+  it('compte les entrées au dépôt et ignore les sorties de stock', () => {
+    const r = controleFactures([fac({ ht: 500 })], [], [mat({ stock_mouvement: 'mv', fournisseur: 'Stock dépôt RBTP65' })], connus, '2026-12-22', undefined, undefined,
+      [{ id: 'e', article_id: 'a', date: '2026-11-12', type: 'entree', qte: 50, pu: 10, fournisseur: 'Carrières Daniel' }]);
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ cle: 'cnt_carr', attendu: 500, facture: 500, etat: 'ok' });
+  });
 });

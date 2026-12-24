@@ -40,6 +40,7 @@ export type Saisie = {
   note?: string;
   photos?: string[]; // chemins dans le stockage (ex. photo du bon de livraison)
   valide?: { par: string; le: string }; // heures validées par le responsable (avant envoi à Costructor)
+  stock_mouvement?: string; // saisie créée par une sortie ou un retour de stock
   updated_at?: string;
   supprime?: boolean;
 };

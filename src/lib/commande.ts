@@ -22,6 +22,7 @@ export type Commande = {
   statut: StatutCommande;
   auteur?: string;
   saisiesCreees?: boolean; // articles déjà ajoutés aux saisies à la livraison
+  stockCree?: boolean; // livré au dépôt : articles entrés en stock
   updated_at?: string;
   supprime?: boolean;
 };

@@ -201,7 +201,8 @@ export default function EcranCommande() {
         ) : null}
         <Note>Le PDF s'ouvre dans le menu de partage du téléphone : Mail, Messages, WhatsApp…{f.email ? ` E-mail du fournisseur : ${f.email}` : ''}</Note>
         {!verrou ? <Bouton titre="Enregistrer" onPress={enregistrer} /> : null}
-        {cmd.statut === 'envoyée' ? <Bouton titre="Marquer livrée (ajoute les articles aux saisies du chantier)" onPress={livree} /> : null}
+        {cmd.statut === 'envoyée' && cmd.chantier_id ? <Bouton titre="Livré sur le chantier (ajoute les articles aux saisies du chantier)" onPress={livree} /> : null}
+        {cmd.statut === 'envoyée' && cmd.lignes.some(l => l.kind !== 'loc') ? <Bouton icone="file-tray-full-outline" titre="Livré au dépôt (entrée en stock)" onPress={() => { sauver({}); router.push({ pathname: '/stock-mouvement', params: { type: 'entree', commande: cmd.id } }); }} /> : null}
         {cmd.statut === 'envoyée' ? <Bouton type="danger" titre="Annuler la commande" onPress={() => { sauver({ statut: 'annulée' }); setMsg('Commande annulée.'); }} /> : null}
         {cmd.statut === 'brouillon' && existante ? (
           <Bouton type={confirmer ? 'principal' : 'danger'} titre={confirmer ? 'Confirmer la suppression' : 'Supprimer le brouillon'}

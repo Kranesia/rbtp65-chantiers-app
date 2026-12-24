@@ -4,6 +4,7 @@
 import { cout, num, type Saisie } from './calc';
 import { totalHT, type Commande } from './commande';
 import { LOUEUR_PARC } from './flotte';
+import type { MouvementStock } from './stock';
 
 export type Facture = {
   id: string; fournisseur_id?: string | null; fournisseur: string; numero?: string | null; date: string;
@@ -27,7 +28,7 @@ export function cleFournisseur(nom: string | undefined | null, id: string | unde
 export type LigneControle = {
   cle: string; fournisseur: string; mois: string;
   facture: number; attendu: number; ecart: number;
-  factures: Facture[]; commandes: Commande[]; saisies: Saisie[];
+  factures: Facture[]; commandes: Commande[]; saisies: Saisie[]; entrees: MouvementStock[];
   etat: 'ok' | 'ecart' | 'sans_trace' | 'non_facture' | 'doublon';
   message: string;
 };
@@ -42,17 +43,17 @@ const eur = (v: number) => `${v.toLocaleString('fr-FR', { minimumFractionDigits:
  */
 export function controleFactures(
   factures: Facture[], commandes: Commande[], saisies: Saisie[], connus: FournisseurConnu[], auj: string,
-  seuil = { euros: 50, part: 0.05 }, delaiFacturation = 45,
+  seuil = { euros: 50, part: 0.05 }, delaiFacturation = 45, mouvements: MouvementStock[] = [],
 ): LigneControle[] {
   const g = new Map<string, LigneControle>();
   const ligne = (cle: string, fournisseur: string, mois: string) => {
     const k = `${cle}|${mois}`;
-    if (!g.has(k)) g.set(k, { cle, fournisseur, mois, facture: 0, attendu: 0, ecart: 0, factures: [], commandes: [], saisies: [], etat: 'ok', message: '' });
+    if (!g.has(k)) g.set(k, { cle, fournisseur, mois, facture: 0, attendu: 0, ecart: 0, factures: [], commandes: [], saisies: [], entrees: [], etat: 'ok', message: '' });
     return g.get(k)!;
   };
   const vusDansAppli = new Set<string>();
   for (const s of saisies) {
-    if (s.supprime || (s.type !== 'mat' && s.type !== 'loc')) continue;
+    if (s.supprime || s.stock_mouvement || (s.type !== 'mat' && s.type !== 'loc')) continue; // sorties de stock : déjà comptées à l'entrée
     const nom = s.type === 'mat' ? s.fournisseur : s.loueur;
     if (!nom || nom === LOUEUR_PARC) continue;
     const cle = cleFournisseur(nom, null, connus);
@@ -66,7 +67,15 @@ export function controleFactures(
     vusDansAppli.add(cle);
     const l = ligne(cle, c.fournisseur?.nom || '?', moisDe(c.date));
     l.commandes.push(c);
-    if (!c.saisiesCreees) l.attendu += totalHT(c);
+    if (!c.saisiesCreees && !c.stockCree) l.attendu += totalHT(c);
+  }
+  // Entrées au dépôt (achats chiffrés) : attendues sur la facture du fournisseur.
+  for (const m of mouvements) {
+    if (m.supprime || m.type !== 'entree' || !m.fournisseur || m.pu == null) continue;
+    const cle = cleFournisseur(m.fournisseur, null, connus);
+    vusDansAppli.add(cle);
+    const l = ligne(cle, connus.find(f => f.id === cle)?.nom ?? m.fournisseur, moisDe(m.date));
+    l.entrees.push(m); l.attendu += num(m.qte) * num(m.pu);
   }
   for (const f of factures) {
     const cle = cleFournisseur(f.fournisseur, f.fournisseur_id, connus);
