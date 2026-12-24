@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { articlePourLigne, etatArticle, saisiePourMouvement, stockBas, valeurTotale, type ArticleStock, type MouvementStock } from './stock';
+import { articlePourCode, articlePourLigne, contenuQR, etatArticle, propositionsCommande, qteA, saisiePourMouvement, stockBas, valeurTotale, type ArticleStock, type MouvementStock } from './stock';
 
 const tuyau: ArticleStock = { id: 'a', nom: 'Tuyau PVC CR8 Ø200', unite: 'ml', seuil: 20, actif: true, produit: 'p1' };
 const m = (o: Partial<MouvementStock>): MouvementStock => ({ id: Math.random().toString(), article_id: 'a', date: '2026-12-01', type: 'entree', qte: 0, ...o });
@@ -13,7 +13,7 @@ describe('stock', () => {
       m({ date: '2026-12-10', type: 'retour', qte: 6 }),
       m({ date: '2026-12-12', type: 'inventaire', qte: -2, compte: 64 }),
     ];
-    expect(etatArticle(tuyau, l)).toEqual({ qte: 64, pmp: 11.5, valeur: 736, derniere: '2026-12-12', entrees: 90, sorties: 30 });
+    expect(etatArticle(tuyau, l)).toEqual({ qte: 64, pmp: 11.5, valeur: 736, derniere: '2026-12-12', entrees: 90, sorties: 30, parEmplacement: { 'Dépôt': 64 } });
     expect(etatArticle(tuyau, l, '2026-12-06').qte).toBe(30);
   });
 
@@ -40,5 +40,32 @@ describe('stock', () => {
     expect(articlePourLigne([tuyau], { designation: 'autre', produit: 'p1' })?.id).toBe('a');
     expect(articlePourLigne([tuyau], { designation: 'tuyau pvc cr8 Ø200' })?.id).toBe('a');
     expect(articlePourLigne([tuyau], { designation: 'Regard 500' })).toBeUndefined();
+  });
+
+  it('répartit le stock entre dépôt et camions', () => {
+    const l = [m({ qte: 50, pu: 10 }), m({ type: 'transfert', qte: 12, vers: 'veh:v1' }), m({ type: 'sortie', qte: 5, emplacement: 'veh:v1', chantier_id: 'c' }),
+      m({ type: 'retour', qte: 2, emplacement: 'veh:v1' })];
+    const e = etatArticle(tuyau, l);
+    expect(e.qte).toBe(47);
+    expect(e.parEmplacement).toEqual({ 'Dépôt': 38, 'veh:v1': 9 });
+    expect(qteA(e, 'veh:v2')).toBe(0);
+  });
+
+  it('lit les QR codes RBTP65, les codes-barres et les références', () => {
+    const a = { ...tuyau, codeBarre: '3 760 123 456 789', ref: 'CR8-200' };
+    expect(articlePourCode(contenuQR('a'), [a])?.id).toBe('a');
+    expect(articlePourCode('3760123456789', [a])?.id).toBe('a');
+    expect(articlePourCode('cr8-200', [a])?.id).toBe('a');
+    expect(articlePourCode('inconnu', [a])).toBeUndefined();
+  });
+
+  it('propose les commandes par fournisseur', () => {
+    const regard: ArticleStock = { id: 'b', nom: 'Regard 500', unite: 'u', seuil: 4, actif: true, fournisseur: 'Frans Bonhomme', qteCommande: 10 };
+    const l = [m({ qte: 15, pu: 10, fournisseur: 'Frans Bonhomme' }), m({ article_id: 'b', qte: 3, pu: 85 })];
+    const p = propositionsCommande([tuyau, regard], l);
+    expect(p).toHaveLength(1);
+    expect(p[0].fournisseur).toBe('Frans Bonhomme');
+    expect(p[0].lignes.map(x => [x.article.id, x.qte, x.pu])).toEqual([['a', 25, 10], ['b', 10, 85]]);
+    expect(p[0].total).toBe(1100);
   });
 });

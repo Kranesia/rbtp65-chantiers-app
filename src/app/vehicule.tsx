@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { STYLE_ENTETE } from '../components/entete';
+import { etatArticle, qteA } from '../lib/stock';
 import { nouvelId, useData } from '../lib/store';
 import { fmtDate, fmtEuro, fmtNum, num, today } from '../lib/calc';
 import {
@@ -15,7 +16,8 @@ const str = (v: unknown) => (v == null ? '' : String(v));
 
 export default function EcranVehicule() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { flotte, journalFlotte, chantiers, saisies, profil, enregistrerVehicule, supprimerVehicule } = useData();
+  const { flotte, journalFlotte, chantiers, saisies, profil, enregistrerVehicule, supprimerVehicule, stockArticles, stockMouvements } = useData();
+  const chargement = stockArticles.map(x => ({ a: x, q: qteA(etatArticle(x, stockMouvements), `veh:${initial.id}`) })).filter(x => Math.abs(x.q) > 0.0005);
   const admin = profil?.role === 'admin';
   const existant = flotte.find(v => v.id === id);
   const initial = useMemo<Vehicule>(() => existant ?? {
@@ -149,6 +151,21 @@ export default function EcranVehicule() {
         {!admin && !existant && <Info><Text>Seul le responsable peut ajouter un véhicule.</Text></Info>}
 
         {existant && v.note && !modif ? <Carte><Note>{v.note}</Note></Carte> : null}
+
+        {existant && profil?.role !== 'conducteur' && (chargement.length > 0 || stockArticles.length > 0) && (
+          <Carte style={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Titre>Chargement (stock)</Titre>
+              <Bouton petit icone="swap-horizontal-outline" titre="Charger / décharger" onPress={() => router.push({ pathname: '/stock-mouvement', params: { type: 'transfert' } })} />
+            </View>
+            {!chargement.length ? <Note>Rien du stock dans ce véhicule.</Note> : chargement.map(({ a: x, q }) => (
+              <Pressable key={x.id} onPress={() => router.push({ pathname: '/stock-article', params: { id: x.id } })} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }}>
+                <Text style={{ fontSize: 15, color: C.ink, flexShrink: 1 }}>{x.nom}</Text>
+                <Text style={{ fontSize: 15, fontWeight: '700', color: q < 0 ? C.err : C.ink }}>{fmtNum(q)} {x.unite}</Text>
+              </Pressable>
+            ))}
+          </Carte>
+        )}
 
         {existant && (
           <Carte>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
-import { Redirect } from 'expo-router';
+import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ouvrirConfidentialite } from '../lib/liens';
 import { supabase, configured } from '../lib/supabase';
@@ -9,11 +9,13 @@ import { Bouton, C, Champ, F, Info, s } from '../components/ui';
 
 export default function Connexion() {
   const { session, pret } = useData();
+  const { retour } = useLocalSearchParams<{ retour?: string }>();
   const [email, setEmail] = useState('');
   const [mdp, setMdp] = useState('');
   const [msg, setMsg] = useState<{ texte: string; ok?: boolean }>();
   const [attente, setAttente] = useState(false);
-  if (pret && session) return <Redirect href="/" />;
+  // Retour à la page demandée (ex. fiche d'un article ouverte par le QR code d'une étiquette).
+  if (pret && session) return <Redirect href={(retour && retour.startsWith('/') ? retour : '/') as Href} />;
 
   const connecter = async () => {
     setAttente(true); setMsg(undefined);

@@ -5,20 +5,21 @@ import { Stack, router } from 'expo-router';
 import { STYLE_ENTETE } from '../components/entete';
 import { nouvelId, useData } from '../lib/store';
 import { fmtEuro, fmtNum, num, today } from '../lib/calc';
-import { CATEGORIES_STOCK, etatArticle } from '../lib/stock';
+import { CATEGORIES_STOCK, DEPOT, emplacements, etatArticle, libelleEmplacement, qteA } from '../lib/stock';
 import { genererPdfStock, nomFichierStock } from '../lib/stock-pdf';
 import { partagerPdf } from '../lib/partage';
-import { Bouton, C, Carte, ChampDate, Ecran, EtatVide, F, Info, Note, SectionTitre, s, useToast } from '../components/ui';
+import { Bouton, C, Carte, ChampDate, Choix, Ecran, EtatVide, F, Info, Note, SectionTitre, s, useToast } from '../components/ui';
 
 export default function EcranInventaire() {
-  const { stockArticles, stockMouvements, profil, enregistrerMouvement } = useData();
+  const { stockArticles, stockMouvements, profil, flotte, enregistrerMouvement } = useData();
+  const [lieu, setLieu] = useState(DEPOT);
   const admin = profil?.role === 'admin';
   const toast = useToast();
   const [date, setDate] = useState(today());
   const [comptes, setComptes] = useState<Record<string, string>>({});
   const [occupe, setOccupe] = useState(false);
   const actifs = stockArticles.filter(a => a.actif);
-  const theorique = useMemo(() => Object.fromEntries(actifs.map(a => [a.id, etatArticle(a, stockMouvements, date)])), [actifs, stockMouvements, date]);
+  const theorique = useMemo(() => Object.fromEntries(actifs.map(a => { const e = etatArticle(a, stockMouvements, date); return [a.id, { ...e, qte: qteA(e, lieu) }]; })), [actifs, stockMouvements, date, lieu]);
   const ecarts = actifs.filter(a => comptes[a.id]?.trim() && Math.abs(num(comptes[a.id]) - theorique[a.id].qte) > 0.0001);
   const valeurEcart = ecarts.reduce((t, a) => t + (num(comptes[a.id]) - theorique[a.id].qte) * theorique[a.id].pmp, 0);
   const saisis = actifs.filter(a => comptes[a.id]?.trim()).length;
@@ -26,7 +27,7 @@ export default function EcranInventaire() {
   const valider = () => {
     for (const a of ecarts) {
       const c = num(comptes[a.id]);
-      enregistrerMouvement({ id: nouvelId(), article_id: a.id, date, type: 'inventaire', qte: Math.round((c - theorique[a.id].qte) * 1000) / 1000, compte: c, auteur: profil?.nom, note: 'Inventaire' });
+      enregistrerMouvement({ id: nouvelId(), article_id: a.id, date, type: 'inventaire', qte: Math.round((c - theorique[a.id].qte) * 1000) / 1000, compte: c, emplacement: lieu, auteur: profil?.nom, note: `Inventaire ${libelleEmplacement(lieu, flotte)}` });
     }
     toast(ecarts.length ? `Inventaire enregistré : ${ecarts.length} correction${ecarts.length > 1 ? 's' : ''}` : 'Inventaire conforme, aucune correction');
     router.back();
@@ -53,6 +54,7 @@ export default function EcranInventaire() {
           <Text style={{ fontFamily: F.r, fontSize: 14.5, color: C.ink }}>Comptez au dépôt et notez les quantités. Seuls les articles comptés sont corrigés ; les écarts sont gardés dans l'historique de chaque article.</Text>
         </Info>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
+          <Choix label="Emplacement compté" value={lieu} onChange={v => { setLieu(v); setComptes({}); }} options={emplacements(flotte).map(e => ({ value: e.cle, label: e.libelle }))} style={{ maxWidth: 300 }} />
           <ChampDate label="Date de l'inventaire" value={date} onChange={setDate} style={{ maxWidth: 260 }} />
           <Bouton icone="print-outline" titre="Feuille de comptage (PDF)" onPress={() => pdf(true)} disabled={occupe} />
           {admin ? <Bouton icone="document-text-outline" titre="État du stock valorisé (PDF)" onPress={() => pdf(false)} disabled={occupe} /> : null}
