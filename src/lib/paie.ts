@@ -3,7 +3,8 @@
 import { PDFDocument, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib';
 import { ENTREPRISE } from './entreprise';
 import { LOGO_PNG_BASE64, LOGO_RATIO } from './logo';
-import { BLANC, dateFr, ENCRE, euros, FOND, GRIS, ORANGE, texte, TRAIT } from './commande';
+import { dateFr, euros, FOND } from './commande';
+import { bandeau, charte, ENCRE, enTete, enteteTableau, GRIS, NUIT, nouvellePage, ORANGE, piedsDePage, section, TRAIT } from './pdf-charte';
 import { lundiDe, numeroSemaine } from './releve';
 import type { Reglages, Saisie } from './calc';
 
@@ -94,25 +95,18 @@ export const messagePaie = (r: RecapPaie) =>
   `pour ${r.salaries.length} salarié${r.salaries.length > 1 ? 's' : ''} (${nb(r.totaux.heures)} h).\n\nCordialement,\n${ENTREPRISE.nom} – ${ENTREPRISE.telephone}`;
 
 export async function genererPdfPaie(r: RecapPaie): Promise<Uint8Array> {
-  const doc = await PDFDocument.create();
-  doc.setTitle(`Récap paie ${libelleMois(r.mois)}`);
-  doc.setAuthor(ENTREPRISE.nom);
-  const R = await doc.embedFont(StandardFonts.Helvetica);
-  const G = await doc.embedFont(StandardFonts.HelveticaBold);
-  const logo = await doc.embedPng(LOGO_PNG_BASE64);
-  const W = 841.89, H = 595.28, M = 24, BAS = 56; // A4 paysage
-  const pages: PDFPage[] = [];
-  let p = doc.addPage([W, H]); pages.push(p);
-  const ecrire = (t: string, x: number, y: number, o: { taille?: number; police?: PDFFont; couleur?: typeof ENCRE; droite?: boolean; centre?: boolean } = {}) => {
-    const taille = o.taille ?? 8.5, police = o.police ?? R, s = texte(t), w = police.widthOfTextAtSize(s, taille);
-    p.drawText(s, { x: o.droite ? x - w : o.centre ? x - w / 2 : x, y, size: taille, font: police, color: o.couleur ?? ENCRE });
-  };
-  const lw = 120, lh = lw / LOGO_RATIO;
-  p.drawImage(logo, { x: M, y: H - 20 - lh, width: lw, height: lh });
-  ecrire('RÉCAPITULATIF POUR LA PAIE', W - M, H - 40, { taille: 18, couleur: ORANGE, droite: true });
-  ecrire(`${libelleMois(r.mois).replace(/^./, c => c.toUpperCase())} – du ${dateFr(deb(r.mois))} au ${dateFr(fin(r.mois))}`, W - M, H - 58, { taille: 10, droite: true });
-  ecrire('Salariés RBTP65 (hors intérimaires) – heures saisies sur l\'application de suivi de chantier', W - M, H - 72, { taille: 8, couleur: GRIS, droite: true });
-  let y = H - 20 - lh - 22;
+  const ch = await charte(`Récap paie ${libelleMois(r.mois)}`, 'paysage', 28);
+  const { W, H, M, R, G, T } = ch;
+  const BAS = 56; // A4 paysage
+  let p = nouvellePage(ch);
+  const nouvelle = () => { p = nouvellePage(ch); return p; };
+  const ecrire = (t: string, x: number, y: number, o: { taille?: number; police?: PDFFont; couleur?: typeof ENCRE; droite?: boolean; centre?: boolean } = {}) =>
+    ch.ecrire(p, t, x, y, { taille: 8.5, ...o });
+  let y = enTete(ch, p, { titre: 'Récapitulatif pour la paie', reference: libelleMois(r.mois).replace(/^./, c => c.toUpperCase()),
+    lignes: [`Du ${dateFr(deb(r.mois))} au ${dateFr(fin(r.mois))}`, 'Salariés RBTP65, hors intérimaires'], largeurLogo: 110 });
+  const t0 = r.totaux;
+  y = bandeau(ch, p, y, [['Salariés', String(r.salaries.length)], ['Heures', `${nb(t0.heures)} h`], ['Heures sup. 25 % / 50 %', `${nb(t0.hs25)} h / ${nb(t0.hs50)} h`],
+    ['Paniers', `${t0.paniers} · ${euros(t0.montantPaniers)}`], ['Indemnités totales', euros(t0.indemnites)]]);
 
   // Tableau de synthèse
   const zs = zonesUtilisees(r);
@@ -120,21 +114,17 @@ export async function genererPdfPaie(r: RecapPaie): Promise<Uint8Array> {
   const fixes = ['Jours', 'Heures', 'HS 25 %', 'HS 50 %', 'Paniers', 'Paniers €', ...zs.map(z => `Zone ${z}`), 'Trajet €', 'Transp. €', 'Total €'];
   const debutX = 220, larg = (W - M - 6 - debutX) / fixes.length;
   fixes.forEach((t, i) => cols.push({ titre: t, x: debutX + (i + 1) * larg, aligne: 'd' }));
-  const entete = (yy: number) => {
-    p.drawRectangle({ x: M, y: yy - 6, width: W - 2 * M, height: 18, color: ORANGE });
-    cols.forEach(c => ecrire(c.titre, c.x, yy, { police: G, couleur: BLANC, taille: 7.5, droite: c.aligne === 'd' }));
-    return yy - 20;
-  };
+  const entete = (yy: number) => enteteTableau(ch, p, yy, cols.map(c => ({ titre: c.titre.toUpperCase(), x: c.x, aligne: c.aligne === 'd' ? 'd' as const : 'g' as const })), 18);
   y = entete(y);
   const ligne = (vals: string[], gras = false, fond = false) => {
-    if (y < BAS + 14) { p = doc.addPage([W, H]); pages.push(p); y = entete(H - 40); }
+    if (y < BAS + 14) { nouvelle(); y = entete(H - 44); }
     if (fond) p.drawRectangle({ x: M, y: y - 4, width: W - 2 * M, height: 14, color: FOND });
     vals.forEach((v, i) => ecrire(v, cols[i].x, y, { droite: cols[i].aligne === 'd', police: gras ? G : R }));
     y -= 14;
   };
   r.salaries.forEach((s, i) => ligne([s.nom, String(s.jours), nb(s.heures), s.hs25 ? nb(s.hs25) : '–', s.hs50 ? nb(s.hs50) : '–', String(s.paniers), euros(s.montantPaniers),
     ...zs.map(z => (s.zones[z]?.jours ? String(s.zones[z].jours) : '–')), euros(s.trajet), euros(s.transport), euros(s.indemnites)], false, i % 2 === 0));
-  p.drawLine({ start: { x: M, y: y + 9 }, end: { x: W - M, y: y + 9 }, thickness: 0.7, color: ORANGE });
+  p.drawLine({ start: { x: M, y: y + 9 }, end: { x: W - M, y: y + 9 }, thickness: 0.8, color: NUIT });
   const t = r.totaux;
   ligne(['TOTAL', '', nb(t.heures), nb(t.hs25), nb(t.hs50), String(t.paniers), euros(t.montantPaniers),
     ...zs.map(z => String(r.salaries.reduce((a, s) => a + (s.zones[z]?.jours ?? 0), 0))), euros(t.trajet), euros(t.transport), euros(t.indemnites)], true);
@@ -143,13 +133,12 @@ export async function genererPdfPaie(r: RecapPaie): Promise<Uint8Array> {
 
   // Détail par semaine
   y -= 8;
-  if (y < BAS + 60) { p = doc.addPage([W, H]); pages.push(p); y = H - 40; }
-  ecrire('DÉTAIL PAR SEMAINE (heures supplémentaires au-delà de 35 h : 25 % de la 36e à la 43e heure, 50 % au-delà)', M, y, { taille: 9, police: G, couleur: ORANGE });
-  y -= 16;
+  if (y < BAS + 60) { nouvelle(); y = H - 44; }
+  y = section(ch, p, y, 'Détail par semaine', 'Heures sup. au-delà de 35 h : 25 % de la 36e à la 43e heure, 50 % au-delà');
   for (const s of r.salaries) {
     const lignes = s.semaines.map(w => `S${w.numero} (lundi ${dateFr(w.lundi).slice(0, 5)}) : ${nb(w.heures)} h${w.hs25 ? ` · HS 25 % ${nb(w.hs25)} h` : ''}${w.hs50 ? ` · HS 50 % ${nb(w.hs50)} h` : ''}`);
     const h = 14 + lignes.length * 11 + 14;
-    if (y - h < BAS) { p = doc.addPage([W, H]); pages.push(p); y = H - 40; }
+    if (y - h < BAS) { nouvelle(); y = H - 44; }
     ecrire(s.nom, M, y, { police: G, taille: 9.5 });
     ecrire(`Chantiers : ${s.chantiers.join(', ')}`, M + 170, y, { taille: 8, couleur: GRIS });
     y -= 13;
@@ -159,11 +148,7 @@ export async function genererPdfPaie(r: RecapPaie): Promise<Uint8Array> {
   }
   ecrire('Les semaines à cheval sur deux mois ne comptent ici que les jours du mois : vérifier les heures supplémentaires de ces semaines.', M, Math.max(y, BAS + 4), { taille: 7.5, couleur: GRIS });
 
-  pages.forEach((pg, i) => {
-    pg.drawLine({ start: { x: M, y: 40 }, end: { x: W - M, y: 40 }, thickness: 0.7, color: ORANGE });
-    const t1 = texte(ENTREPRISE.pied[0]), t2 = texte(`Récap paie ${libelleMois(r.mois)} – page ${i + 1} / ${pages.length}`);
-    pg.drawText(t1, { x: M, y: 28, size: 7, font: R, color: GRIS });
-    pg.drawText(t2, { x: W - M - R.widthOfTextAtSize(t2, 7), y: 28, size: 7, font: R, color: GRIS });
-  });
-  return doc.save();
+  piedsDePage(ch, `Récap paie ${libelleMois(r.mois)}`);
+  void T;
+  return ch.doc.save();
 }

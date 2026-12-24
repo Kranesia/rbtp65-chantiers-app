@@ -27,10 +27,10 @@ export default function Onglets() {
       tabBarVariant: large ? 'material' : 'uikit',
       tabBarStyle: large
         ? { backgroundColor: C.nuit, borderRightColor: '#3a3a3a', width: 230, minWidth: 230, maxWidth: 230, paddingTop: 16 }
-        : { backgroundColor: '#ffffff', borderTopColor: C.line, height: 64, paddingTop: 6 },
+        : { backgroundColor: '#ffffff', borderTopColor: C.line }, // hauteur laissée au système : sur iPhone elle inclut la barre d'accueil
       tabBarActiveTintColor: C.acc,
       tabBarInactiveTintColor: large ? '#b8b2aa' : '#8b857d',
-      tabBarLabelStyle: { fontFamily: F.sb, fontSize: large ? 14 : 11.5 },
+      tabBarLabelStyle: { fontFamily: F.sb, fontSize: large ? 14 : 11 },
       tabBarItemStyle: large ? { borderRadius: 10, marginHorizontal: 8, marginVertical: 2, justifyContent: 'flex-start' } : undefined,
       tabBarActiveBackgroundColor: large ? 'rgba(240,135,0,0.14)' : undefined,
     }}>

@@ -3,7 +3,8 @@
 import { PDFDocument, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib';
 import { ENTREPRISE } from './entreprise';
 import { LOGO_PNG_BASE64, LOGO_RATIO } from './logo';
-import { BLANC, dateFr, ENCRE, euros, FOND, GRIS, ORANGE, texte, TRAIT } from './commande';
+import { dateFr, euros, FOND } from './commande';
+import { charte, ENCRE, enTete, enteteTableau, GRIS, NUIT, nouvellePage, ORANGE, piedsDePage, section } from './pdf-charte';
 import type { Saisie } from './calc';
 import { EVENEMENTS, alertes, compteurActuel, rentabilite, unite, type Evenement, type Vehicule } from './flotte';
 
@@ -15,36 +16,23 @@ export const nomFichierFlotte = (m: string) => `recap-flotte-${m}-rbtp65.pdf`;
 
 export async function genererPdfFlotte(mois: string, vehicules: Vehicule[], journal: Evenement[], saisies: Saisie[], nomChantier: (id?: string | null) => string | undefined): Promise<Uint8Array> {
   const du = mois + '-01', au = finMois(mois);
-  const doc = await PDFDocument.create();
-  doc.setTitle(`Récap flotte ${libelleMoisFlotte(mois)}`); doc.setAuthor(ENTREPRISE.nom);
-  const R = await doc.embedFont(StandardFonts.Helvetica), G = await doc.embedFont(StandardFonts.HelveticaBold);
-  const logo = await doc.embedPng(LOGO_PNG_BASE64);
-  const W = 595.28, H = 841.89, M = 32, BAS = 56;
-  const pages: PDFPage[] = [];
-  let p = doc.addPage([W, H]); pages.push(p);
-  const ecrire = (t: string, x: number, y: number, o: { taille?: number; police?: PDFFont; couleur?: typeof ENCRE; droite?: boolean } = {}) => {
-    const taille = o.taille ?? 8.5, police = o.police ?? R, s = texte(t), w = police.widthOfTextAtSize(s, taille);
-    p.drawText(s, { x: o.droite ? x - w : x, y, size: taille, font: police, color: o.couleur ?? ENCRE });
-  };
-  const nouvellePage = () => { p = doc.addPage([W, H]); pages.push(p); return H - 44; };
-  const lw = 110, lh = lw / LOGO_RATIO;
-  p.drawImage(logo, { x: M, y: H - 24 - lh, width: lw, height: lh });
-  ecrire('RÉCAP FLOTTE', W - M, H - 44, { taille: 18, couleur: ORANGE, droite: true });
-  ecrire(`${libelleMoisFlotte(mois).replace(/^./, c => c.toUpperCase())} – du ${dateFr(du)} au ${dateFr(au)}`, W - M, H - 62, { taille: 10, droite: true });
-  let y = H - 24 - lh - 26;
+  const ch = await charte(`Récap flotte ${libelleMoisFlotte(mois)}`);
+  const { W, H, M, R, G, T } = ch;
+  const BAS = 56;
+  let p = nouvellePage(ch);
+  const ecrire = (t: string, x: number, y: number, o: { taille?: number; police?: PDFFont; couleur?: typeof ENCRE; droite?: boolean } = {}) =>
+    ch.ecrire(p, t, x, y, { taille: 8.5, ...o });
+  const nouvelle = () => { p = nouvellePage(ch); return H - 44; };
+  let y = enTete(ch, p, { titre: 'Récap flotte', reference: libelleMoisFlotte(mois).replace(/^./, c => c.toUpperCase()), lignes: [`Du ${dateFr(du)} au ${dateFr(au)}`] });
 
   // Tableau par véhicule
-  const cols: [string, number, boolean][] = [['Véhicule / engin', M + 6, false], ['Compteur', 236, true], ['Carburant', 296, true], ['Litres', 336, true], ['Entretien', 398, true], ['Jours imp.', 446, true], ['Imputé', 504, true], ['Résultat', W - M - 6, true]];
-  const entete = (yy: number) => {
-    p.drawRectangle({ x: M, y: yy - 6, width: W - 2 * M, height: 18, color: ORANGE });
-    cols.forEach(([t, x, d]) => ecrire(t, x, yy, { police: G, couleur: BLANC, taille: 7.5, droite: d }));
-    return yy - 20;
-  };
+  const cols: [string, number, boolean][] = [['Véhicule / engin', M + 6, false], ['Compteur', 236, true], ['Carburant', 296, true], ['Litres', 336, true], ['Entretien', 398, true], ['Jours', 446, true], ['Imputé', 504, true], ['Résultat', W - M - 6, true]];
+  const entete = (yy: number) => enteteTableau(ch, p, yy, cols.map(([t, x, d]) => ({ titre: t.toUpperCase(), x, aligne: d ? 'd' as const : 'g' as const })), 18);
   y = entete(y);
   const actifs = vehicules.filter(v => v.actif);
   const tot = { carburant: 0, litres: 0, entretien: 0, jours: 0, recettes: 0, resultat: 0 };
   actifs.forEach((v, i) => {
-    if (y < BAS + 14) y = entete(nouvellePage());
+    if (y < BAS + 14) y = entete(nouvelle());
     const r = rentabilite(v, journal, saisies, du, au);
     const litres = journal.filter(e => e.vehicule_id === v.id && e.type === 'plein' && e.date >= du && e.date <= au).reduce((t, e) => t + (Number(e.litres) || 0), 0);
     const c = compteurActuel(v, journal.filter(e => e.date <= au));
@@ -54,7 +42,7 @@ export async function genererPdfFlotte(mois: string, vehicules: Vehicule[], jour
     y -= 14;
     tot.carburant += r.carburant; tot.litres += litres; tot.entretien += r.entretien; tot.jours += r.jours; tot.recettes += r.recettes; tot.resultat += r.resultat;
   });
-  p.drawLine({ start: { x: M, y: y + 9 }, end: { x: W - M, y: y + 9 }, thickness: 0.7, color: ORANGE });
+  p.drawLine({ start: { x: M, y: y + 9 }, end: { x: W - M, y: y + 9 }, thickness: 0.8, color: NUIT });
   ['TOTAL', '', euros(tot.carburant), nb(tot.litres), euros(tot.entretien), nb(tot.jours, 1), euros(tot.recettes), euros(tot.resultat)]
     .forEach((t, k) => ecrire(t, cols[k][1], y, { droite: cols[k][2], police: G }));
   y -= 16;
@@ -62,16 +50,16 @@ export async function genererPdfFlotte(mois: string, vehicules: Vehicule[], jour
   y -= 22;
 
   // Échéances et pannes
-  const titre = (t: string) => { if (y < BAS + 40) y = nouvellePage(); ecrire(t, M, y, { taille: 10, police: G, couleur: ORANGE }); y -= 15; };
-  const puce = (t: string, couleur = ENCRE) => { if (y < BAS + 12) y = nouvellePage(); ecrire('• ' + t, M + 6, y, { couleur }); y -= 12; };
-  titre('À SURVEILLER (échéances à moins de 30 jours ou dépassées, pannes en cours)');
+  const titre = (t: string) => { if (y < BAS + 40) y = nouvelle(); y = section(ch, p, y, t); };
+  const puce = (t: string, couleur = ENCRE) => { if (y < BAS + 12) y = nouvelle(); ecrire('• ' + t, M + 4, y, { couleur, taille: 9 }); y -= 13; };
+  titre('À surveiller : échéances et pannes');
   const al = alertes(actifs, journal, au);
   if (!al.length) puce('Rien à signaler.', GRIS);
   al.forEach(a => puce(`${a.vehicule.nom} – ${a.libelle} : ${a.detail}`, a.etat === 'depasse' ? ORANGE : ENCRE));
   y -= 8;
 
   // Carnet du mois
-  titre('CARNET DE BORD DU MOIS');
+  titre('Carnet de bord du mois');
   const ev = journal.filter(e => e.date >= du && e.date <= au).sort((a, b) => a.date.localeCompare(b.date));
   if (!ev.length) puce('Aucune entrée.', GRIS);
   for (const e of ev) {
@@ -81,12 +69,7 @@ export async function genererPdfFlotte(mois: string, vehicules: Vehicule[], jour
     puce(`${dateFr(e.date).slice(0, 5)} – ${v?.nom ?? '?'} : ${d}`.slice(0, 140));
   }
 
-  pages.forEach((pg, i) => {
-    pg.drawLine({ start: { x: M, y: 40 }, end: { x: W - M, y: 40 }, thickness: 0.7, color: ORANGE });
-    const t1 = texte(ENTREPRISE.pied[0]), t2 = texte(`Récap flotte ${libelleMoisFlotte(mois)} – page ${i + 1} / ${pages.length}`);
-    pg.drawText(t1, { x: M, y: 28, size: 7, font: R, color: GRIS });
-    pg.drawText(t2, { x: W - M - R.widthOfTextAtSize(t2, 7), y: 28, size: 7, font: R, color: GRIS });
-  });
-  void TRAIT;
-  return doc.save();
+  piedsDePage(ch, `Récap flotte ${libelleMoisFlotte(mois)}`);
+  void T; void G; void R;
+  return ch.doc.save();
 }

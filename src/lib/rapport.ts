@@ -1,8 +1,6 @@
 // Rapport de chantier journalier : type, résumé automatique de la journée, texte pour Costructor, PDF avec photos.
-import { PDFDocument, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib';
-import { ENTREPRISE } from './entreprise';
-import { LOGO_PNG_BASE64, LOGO_RATIO } from './logo';
-import { BLANC, couper, dateFr, ENCRE, FOND, GRIS, ORANGE, texte, TRAIT } from './commande';
+import { couper, dateFr } from './commande';
+import { BLANC, bandeau, charte, ENCRE, enTete, enteteTableau, fondLigne, GRIS, nouvellePage, ORANGE, ORANGE_DOUX, piedsDePage, ROUGE, section, TRAIT } from './pdf-charte';
 import type { Saisie } from './calc';
 
 export const METEOS = ['Ensoleillé', 'Nuageux', 'Pluie', 'Orage', 'Neige', 'Gel', 'Vent fort', 'Brouillard'] as const;
@@ -69,85 +67,98 @@ export const nomFichierRapport = (r: Rapport, chantierNom?: string) =>
 /** PDF du rapport, mise en page RBTP65 (logo, en-tête orange), photos en fin de document. */
 export async function genererPdfRapport(r: Rapport, chantier: { nom: string; client?: string; adresse?: string; ville?: string } | undefined,
   photos: Uint8Array[]): Promise<Uint8Array> {
-  const doc = await PDFDocument.create();
-  doc.setTitle(`Rapport de chantier du ${dateFr(r.date)}`);
-  doc.setAuthor(ENTREPRISE.nom);
-  const R = await doc.embedFont(StandardFonts.Helvetica);
-  const G = await doc.embedFont(StandardFonts.HelveticaBold);
-  const logo = await doc.embedPng(LOGO_PNG_BASE64);
-  const W = 595.28, H = 841.89, M = 28, BAS = 70;
-  const pages: PDFPage[] = [];
-  let p = doc.addPage([W, H]); pages.push(p);
-  let y = 0;
-
-  const ecrire = (t: string, x: number, yy: number, o: { taille?: number; police?: PDFFont; couleur?: typeof ENCRE; droite?: boolean } = {}) => {
-    const taille = o.taille ?? 9.5, police = o.police ?? R, s = texte(t);
-    p.drawText(s, { x: o.droite ? x - police.widthOfTextAtSize(s, taille) : x, y: yy, size: taille, font: police, color: o.couleur ?? ENCRE });
-  };
-  const page = () => { p = doc.addPage([W, H]); pages.push(p); y = H - 40; };
+  const ch = await charte(`Rapport de chantier du ${dateFr(r.date)}`);
+  const { W, H, M, R, G, T, ecrire } = ch;
+  const BAS = 64;
+  let p = nouvellePage(ch);
+  let y = enTete(ch, p, { titre: 'Rapport de chantier', reference: `du ${dateFr(r.date)}`, lignes: r.auteur ? [`Rédigé par ${r.auteur}`] : [] });
+  const page = () => { p = nouvellePage(ch); y = H - 44; };
   const place = (h: number) => { if (y - h < BAS) page(); };
 
-  // En-tête
-  const lw = 140, lh = lw / LOGO_RATIO;
-  p.drawImage(logo, { x: M, y: H - 26 - lh, width: lw, height: lh });
-  ecrire('RAPPORT DE CHANTIER', W - M, H - 48, { taille: 20, couleur: ORANGE, droite: true });
-  ecrire(`du ${dateFr(r.date)}`, W - M, H - 66, { taille: 12, couleur: ORANGE, droite: true });
-  if (r.auteur) ecrire(`Rédigé par ${r.auteur}`, W - M, H - 80, { taille: 9, couleur: GRIS, droite: true });
-  y = H - 26 - lh - 18;
+  y = bandeau(ch, p, y, [
+    ['Chantier', chantier?.nom ?? '—'],
+    ['Client', chantier?.client || '—'],
+    ['Adresse', [chantier?.adresse, chantier?.ville].filter(Boolean).join(', ') || '—'],
+  ]);
 
-  const bloc = (titre: string, lignes: string[]) => {
-    const contenu = lignes.flatMap(l => couper(l, R, 9.5, W - 2 * M - 16));
-    place(30 + contenu.length * 12.5);
-    p.drawRectangle({ x: M, y: y - 15, width: W - 2 * M, height: 19, color: ORANGE });
-    ecrire(titre.toUpperCase(), M + 8, y - 9, { taille: 9, police: G, couleur: BLANC });
-    y -= 30;
-    for (const l of contenu) { place(13); ecrire(l, M + 8, y); y -= 12.5; }
-    y -= 8;
-  };
-
-  bloc('Chantier', [chantier?.nom ?? '—', [chantier?.client && `Client : ${chantier.client}`, chantier?.adresse, chantier?.ville].filter(Boolean).join(' · ')].filter(Boolean) as string[]);
-  bloc('Météo', [`${r.meteo.join(', ') || '—'}${r.temperature ? ` · ${r.temperature}` : ''}`,
-    r.intemperie ? `Intempéries : oui${r.heuresIntemperie ? ` – ${nb(r.heuresIntemperie)} h d'arrêt` : ''}` : 'Intempéries : non']);
-
-  // Effectif sous forme de tableau
+  // Chiffres de la journée
   const eff = r.effectif ?? [];
-  place(40 + eff.length * 16);
-  p.drawRectangle({ x: M, y: y - 15, width: W - 2 * M, height: 19, color: ORANGE });
-  ecrire('EFFECTIF', M + 8, y - 9, { taille: 9, police: G, couleur: BLANC });
-  ecrire('Heures', W - M - 8, y - 9, { taille: 9, police: G, couleur: BLANC, droite: true });
-  y -= 30;
-  if (!eff.length) { ecrire('Aucune feuille d\'heures saisie pour cette journée.', M + 8, y, { couleur: GRIS }); y -= 14; }
-  eff.forEach((e, i) => {
-    place(16);
-    if (i % 2 === 0) p.drawRectangle({ x: M, y: y - 4, width: W - 2 * M, height: 15, color: FOND });
-    ecrire(`${e.nom}${e.interim ? ' (intérim)' : ''}`, M + 8, y);
-    ecrire(`${nb(e.heures)} h`, W - M - 8, y, { droite: true });
-    y -= 15;
+  const heures = eff.reduce((t, e) => t + e.heures, 0);
+  const chiffres: [string, string, boolean?][] = [
+    ['Effectif', `${eff.length} pers.`], ['Heures', `${nb(heures)} h`],
+    ['Météo', `${r.meteo.join(', ') || '—'}`], ['Intempéries', r.intemperie ? `Oui${r.heuresIntemperie ? ` · ${nb(r.heuresIntemperie)} h` : ''}` : 'Non', r.intemperie],
+  ];
+  const cw = (W - 2 * M - 3 * 10) / 4;
+  chiffres.forEach(([lib, val, alerte], k) => {
+    const x = M + k * (cw + 10);
+    p.drawRectangle({ x, y: y - 48, width: cw, height: 48, borderColor: TRAIT, borderWidth: 0.7, color: alerte ? ORANGE_DOUX : BLANC });
+    ecrire(p, lib.toUpperCase(), x + 10, y - 15, { police: G, taille: 7, couleur: GRIS });
+    const v = couper(val, T, val.length > 14 ? 10 : 15, cw - 20);
+    v.slice(0, 2).forEach((l, i) => ecrire(p, l, x + 10, y - 33 - i * 11, { police: T, taille: val.length > 14 ? 10 : 15, couleur: alerte ? ROUGE : ENCRE }));
   });
-  if (eff.length) { ecrire(`Total : ${eff.length} personne${eff.length > 1 ? 's' : ''}, ${nb(eff.reduce((s, e) => s + e.heures, 0))} h`, W - M - 8, y - 2, { droite: true, police: G }); y -= 18; }
-  y -= 6;
+  if (r.temperature) { ecrire(p, `Température : ${r.temperature}`, W - M, y - 60, { taille: 8, couleur: GRIS, droite: true }); y -= 10; }
+  y -= 66;
 
-  if (r.engins?.length) bloc('Engins et locations', r.engins.map(e => `• ${e.nom} – ${e.duree}`));
-  if (r.livraisons?.length) bloc('Livraisons de matériaux', r.livraisons.map(e => `• ${e.nom} – ${e.quantite}${e.fournisseur ? ` (${e.fournisseur})` : ''}`));
-  bloc('Travaux réalisés', [r.travaux || '—']);
-  if (r.problemes) bloc('Problèmes / observations', [r.problemes]);
-  if (r.securite) bloc('Sécurité', [r.securite]);
-  if (r.visites) bloc('Visites sur le chantier', [r.visites]);
+  const bloc = (titre: string, texteBloc: string) => {
+    const contenu = couper(texteBloc, R, 10, W - 2 * M - 10);
+    place(34 + Math.min(contenu.length, 4) * 13.5);
+    y = section(ch, p, y, titre);
+    for (const l of contenu) { place(14); ecrire(p, l, M + 2, y, { taille: 10 }); y -= 13.5; }
+    y -= 12;
+  };
+  bloc('Travaux réalisés', r.travaux || '—');
+  if (r.problemes) bloc('Problèmes et observations', r.problemes);
+  if (r.securite) bloc('Sécurité', r.securite);
+  if (r.visites) bloc('Visites sur le chantier', r.visites);
+
+  // Effectif
+  place(60 + eff.length * 16);
+  y = section(ch, p, y, 'Effectif', eff.length ? `${eff.length} personne${eff.length > 1 ? 's' : ''} · ${nb(heures)} h` : undefined);
+  if (!eff.length) { ecrire(p, "Aucune feuille d'heures saisie pour cette journée.", M + 2, y, { couleur: GRIS }); y -= 20; }
+  else {
+    y = enteteTableau(ch, p, y, [{ titre: 'NOM', x: M + 10 }, { titre: 'STATUT', x: 330 }, { titre: 'HEURES', x: W - M - 10, aligne: 'd' }], 18);
+    eff.forEach((e, i) => {
+      place(16);
+      fondLigne(ch, p, y, 15, i + 1);
+      ecrire(p, e.nom, M + 10, y); ecrire(p, e.interim ? 'Intérim' : 'Salarié', 330, y, { couleur: GRIS });
+      ecrire(p, `${nb(e.heures)} h`, W - M - 10, y, { droite: true, police: G });
+      y -= 15;
+    });
+    y -= 14;
+  }
+
+  // Engins et livraisons, côte à côte
+  const eng = (r.engins ?? []).map(e => `${e.nom} – ${e.duree}`);
+  const liv = (r.livraisons ?? []).map(e => `${e.nom} – ${e.quantite}${e.fournisseur ? ` (${e.fournisseur})` : ''}`);
+  if (eng.length || liv.length) {
+    const lw2 = (W - 2 * M - 16) / 2;
+    const lignes = [eng, liv].map(l => l.flatMap(x => couper(`• ${x}`, R, 9.5, lw2 - 4)));
+    place(40 + Math.max(lignes[0].length, lignes[1].length, 1) * 13);
+    const y0 = y;
+    [['Engins et locations', lignes[0]], ['Livraisons de matériaux', lignes[1]]].forEach(([titre, l], k) => {
+      const x = M + k * (lw2 + 16);
+      p.drawRectangle({ x, y: y0 - 2, width: 3.5, height: 12, color: ORANGE });
+      ecrire(p, String(titre).toUpperCase(), x + 10, y0, { police: ch.TD, taille: 10.5 });
+      p.drawLine({ start: { x, y: y0 - 7 }, end: { x: x + lw2, y: y0 - 7 }, thickness: 0.5, color: TRAIT });
+      const ll = l as string[];
+      if (!ll.length) ecrire(p, 'Aucune', x + 2, y0 - 22, { couleur: GRIS });
+      ll.forEach((t, i) => ecrire(p, t, x + 2, y0 - 22 - i * 13, { taille: 9.5 }));
+    });
+    y = y0 - 22 - Math.max(lignes[0].length, lignes[1].length, 1) * 13 - 12;
+  }
 
   // Photos : 2 par ligne
   if (photos.length) {
-    place(28 + 292); // le titre reste avec la première rangée de photos
-    p.drawRectangle({ x: M, y: y - 15, width: W - 2 * M, height: 19, color: ORANGE });
-    ecrire(`PHOTOS (${photos.length})`, M + 8, y - 9, { taille: 9, police: G, couleur: BLANC });
-    y -= 28;
+    place(30 + 250);
+    y = section(ch, p, y, 'Photos', `${photos.length}`);
     const largeur = (W - 2 * M - 12) / 2;
     const images = [];
     for (const octets of photos) {
-      try { images.push(await doc.embedJpg(octets)); } catch { try { images.push(await doc.embedPng(octets)); } catch { /* photo illisible */ } }
+      try { images.push(await ch.doc.embedJpg(octets)); } catch { try { images.push(await ch.doc.embedPng(octets)); } catch { /* photo illisible */ } }
     }
     for (let i = 0; i < images.length; i += 2) {
       const rangee = images.slice(i, i + 2).map(img => {
-        const h = Math.min(largeur * (img.height / img.width), 280);
+        const h = Math.min(largeur * (img.height / img.width), 260);
         return { img, h, w: h * (img.width / img.height) };
       });
       const haut = Math.max(...rangee.map(x => x.h));
@@ -155,18 +166,11 @@ export async function genererPdfRapport(r: Rapport, chantier: { nom: string; cli
       rangee.forEach(({ img, h, w }, col) => {
         const x = M + col * (largeur + 12) + (largeur - w) / 2;
         p.drawImage(img, { x, y: y - h, width: w, height: h });
-        p.drawRectangle({ x, y: y - h, width: w, height: h, borderColor: TRAIT, borderWidth: 0.5 });
+        p.drawRectangle({ x, y: y - h, width: w, height: h, borderColor: TRAIT, borderWidth: 0.6 });
       });
       y -= haut + 12;
     }
   }
-
-  pages.forEach((pg, i) => {
-    pg.drawLine({ start: { x: M, y: 48 }, end: { x: W - M, y: 48 }, thickness: 0.7, color: ORANGE });
-    const t1 = texte(ENTREPRISE.pied[0]);
-    pg.drawText(t1, { x: M, y: 36, size: 7, font: R, color: GRIS });
-    const t2 = texte(`Rapport du ${dateFr(r.date)} – page ${i + 1} / ${pages.length}`);
-    pg.drawText(t2, { x: W - M - R.widthOfTextAtSize(t2, 7), y: 36, size: 7, font: R, color: GRIS });
-  });
-  return doc.save();
+  piedsDePage(ch, `Rapport du ${dateFr(r.date)}${chantier ? ` · ${chantier.nom}` : ''}`);
+  return ch.doc.save();
 }

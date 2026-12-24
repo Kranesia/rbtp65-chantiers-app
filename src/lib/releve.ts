@@ -2,7 +2,8 @@
 import { PDFDocument, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib';
 import { ENTREPRISE } from './entreprise';
 import { LOGO_PNG_BASE64, LOGO_RATIO } from './logo';
-import { BLANC, couper, dateFr, ENCRE, FOND, GRIS, ORANGE, texte, TRAIT } from './commande';
+import { couper, dateFr, FOND, texte } from './commande';
+import { BLANC, bandeau, charte, ENCRE, enTete, enteteTableau, GRIS, NUIT, nouvellePage, ORANGE, piedsDePage, section, TRAIT } from './pdf-charte';
 import type { Chantier, Saisie } from './calc';
 import { SIGNATAIRE_ENTREPRISE, SIGNATURE_ENTREPRISE_PNG } from './signature-entreprise';
 
@@ -68,55 +69,34 @@ export function messageReleve(r: ReleveAgence) {
 }
 
 export async function genererPdfReleve(r: ReleveAgence, signatures: Record<string, SignatureReleve | undefined> = {}, signatureEntreprise: string | null = SIGNATURE_ENTREPRISE_PNG): Promise<Uint8Array> {
-  const doc = await PDFDocument.create();
-  doc.setTitle(`Relevé d'heures ${r.agence} – semaine ${numeroSemaine(r.debut)}`);
-  doc.setAuthor(ENTREPRISE.nom);
-  const R = await doc.embedFont(StandardFonts.Helvetica);
-  const G = await doc.embedFont(StandardFonts.HelveticaBold);
-  const logo = await doc.embedPng(LOGO_PNG_BASE64);
-  const W = 595.28, H = 841.89, M = 26, BAS = 70;
-  const pages: PDFPage[] = [];
-  let p = doc.addPage([W, H]); pages.push(p);
+  const ch = await charte(`Relevé d'heures ${r.agence} – semaine ${numeroSemaine(r.debut)}`);
+  const { doc, W, H, M, R, G, T } = ch;
+  const BAS = 64;
+  let p = nouvellePage(ch);
   let y = 0;
-  const ecrire = (t: string, x: number, yy: number, o: { taille?: number; police?: PDFFont; couleur?: typeof ENCRE; droite?: boolean; centre?: boolean } = {}) => {
-    const taille = o.taille ?? 8.5, police = o.police ?? R, s = texte(t), w = police.widthOfTextAtSize(s, taille);
-    p.drawText(s, { x: o.droite ? x - w : o.centre ? x - w / 2 : x, y: yy, size: taille, font: police, color: o.couleur ?? ENCRE });
-  };
+  const ecrire = (t: string, x: number, yy: number, o: { taille?: number; police?: PDFFont; couleur?: typeof ENCRE; droite?: boolean; centre?: boolean } = {}) =>
+    ch.ecrire(p, t, x, yy, { taille: 8.5, ...o });
 
   // En-tête
-  const lw = 130, lh = lw / LOGO_RATIO;
-  p.drawImage(logo, { x: M, y: H - 24 - lh, width: lw, height: lh });
-  ecrire('RELEVÉ D\'HEURES', W - M, H - 44, { taille: 18, couleur: ORANGE, droite: true });
-  ecrire('INTÉRIMAIRES', W - M, H - 63, { taille: 18, couleur: ORANGE, droite: true });
-  ecrire(`Semaine ${numeroSemaine(r.debut)} : du lundi ${dateFr(r.debut)} au dimanche ${dateFr(r.fin)}`, W - M, H - 79, { taille: 9.5, droite: true });
-  y = H - 24 - lh - 16;
-  ecrire('ENTREPRISE UTILISATRICE', M, y, { taille: 7.5, couleur: ORANGE });
-  ecrire('AGENCE D\'INTÉRIM', 330, y, { taille: 7.5, couleur: ORANGE });
-  p.drawLine({ start: { x: M, y: y - 4 }, end: { x: M + 250, y: y - 4 }, thickness: 0.7, color: ORANGE });
-  p.drawLine({ start: { x: 330, y: y - 4 }, end: { x: W - M, y: y - 4 }, thickness: 0.7, color: ORANGE });
-  ecrire(`${ENTREPRISE.nom} – ${ENTREPRISE.adresse.join(', ')}`, M, y - 17, { taille: 9, police: G });
-  ecrire(`${ENTREPRISE.telephone} · ${ENTREPRISE.email}`, M, y - 29, { taille: 8.5 });
-  ecrire(r.agence, 330, y - 17, { taille: 10, police: G });
-  y -= 50;
+  y = enTete(ch, p, { titre: "Relevé d'heures intérim", reference: `Semaine ${numeroSemaine(r.debut)}`, lignes: [`Du lundi ${dateFr(r.debut)} au dimanche ${dateFr(r.fin)}`] });
+  y = bandeau(ch, p, y, [
+    ['Entreprise utilisatrice', `${ENTREPRISE.nom}\n${ENTREPRISE.adresse.join(', ')}`],
+    ["Agence d'intérim", r.agence],
+    ['Total de la semaine', `${nb(r.heures)} h · ${r.interimaires.length} intérimaire${r.interimaires.length > 1 ? 's' : ''}`],
+  ]);
 
-  const cols = { jour: M + 6, chantier: M + 92, debut: 330, fin: 370, pause: 412, heures: 458, panier: 500, zone: W - M - 6 };
-  const entete = (yy: number) => {
-    p.drawRectangle({ x: M, y: yy - 6, width: W - 2 * M, height: 18, color: ORANGE });
-    const o = { police: G, couleur: BLANC, taille: 8 } as const;
-    ecrire('Jour', cols.jour, yy, o); ecrire('Chantier', cols.chantier, yy, o);
-    ecrire('Début', cols.debut, yy, { ...o, centre: true }); ecrire('Fin', cols.fin, yy, { ...o, centre: true });
-    ecrire('Pause', cols.pause, yy, { ...o, centre: true }); ecrire('Heures', cols.heures, yy, { ...o, droite: true });
-    ecrire('Panier', cols.panier, yy, { ...o, centre: true }); ecrire('Zone', cols.zone, yy, { ...o, droite: true });
-    return yy - 20;
-  };
+  const cols = { jour: M + 8, chantier: M + 82, debut: 312, fin: 352, pause: 394, heures: 452, panier: 494, zone: W - M - 8 };
+  const entete = (yy: number) => enteteTableau(ch, p, yy, [
+    { titre: 'JOUR', x: cols.jour }, { titre: 'CHANTIER', x: cols.chantier }, { titre: 'DÉBUT', x: cols.debut, aligne: 'c' },
+    { titre: 'FIN', x: cols.fin, aligne: 'c' }, { titre: 'PAUSE', x: cols.pause, aligne: 'c' }, { titre: 'HEURES', x: cols.heures, aligne: 'd' },
+    { titre: 'PANIER', x: cols.panier, aligne: 'c' }, { titre: 'ZONE', x: cols.zone, aligne: 'd' }], 18);
 
   for (const it of r.interimaires) {
-    if (y - (110 + it.jours.length * 14) < BAS) { p = doc.addPage([W, H]); pages.push(p); y = H - 40; }
-    ecrire(it.nom, M, y, { taille: 11, police: G });
-    ecrire(`${nb(it.heures)} h`, W - M, y, { taille: 11, police: G, couleur: ORANGE, droite: true });
-    y = entete(y - 18);
+    if (y - (110 + it.jours.length * 14) < BAS) { p = nouvellePage(ch); y = H - 44; }
+    y = section(ch, p, y, it.nom, `${nb(it.heures)} h`);
+    y = entete(y);
     it.jours.forEach((j, i) => {
-      if (y < BAS + 14) { p = doc.addPage([W, H]); pages.push(p); y = entete(H - 40); }
+      if (y < BAS + 14) { p = nouvellePage(ch); y = entete(H - 44); }
       if (i % 2 === 0) p.drawRectangle({ x: M, y: y - 4, width: W - 2 * M, height: 14, color: FOND });
       ecrire(`${jourSemaine(j.date).slice(0, 3)}. ${dateFr(j.date).slice(0, 5)}`, cols.jour, y);
       ecrire(couper(j.chantier, R, 8.5, cols.debut - cols.chantier - 24)[0], cols.chantier, y);
@@ -148,10 +128,10 @@ export async function genererPdfReleve(r: ReleveAgence, signatures: Record<strin
   }
 
   // Total et visa
-  if (y - 140 < BAS) { p = doc.addPage([W, H]); pages.push(p); y = H - 40; }
-  p.drawRectangle({ x: M, y: y - 22, width: W - 2 * M, height: 24, color: ORANGE });
-  ecrire(`Total agence : ${r.interimaires.length} intérimaire${r.interimaires.length > 1 ? 's' : ''}`, M + 8, y - 14, { taille: 10.5, police: G, couleur: BLANC });
-  ecrire(`${nb(r.heures)} h`, W - M - 8, y - 14, { taille: 10.5, police: G, couleur: BLANC, droite: true });
+  if (y - 140 < BAS) { p = nouvellePage(ch); y = H - 44; }
+  p.drawRectangle({ x: M, y: y - 24, width: W - 2 * M, height: 28, color: NUIT });
+  ecrire(`TOTAL AGENCE · ${r.interimaires.length} INTÉRIMAIRE${r.interimaires.length > 1 ? 'S' : ''}`, M + 10, y - 14, { taille: 10.5, police: T, couleur: BLANC });
+  ecrire(`${nb(r.heures)} h`, W - M - 10, y - 15, { taille: 14, police: T, couleur: ORANGE, droite: true });
   y -= 40;
   p.drawRectangle({ x: W - M - 230, y: y - 96, width: 230, height: 96, borderColor: TRAIT, borderWidth: 0.9 });
   ecrire('Visa de l\'entreprise utilisatrice (date, nom, signature)', W - M - 222, y - 13, { taille: 7.5, couleur: GRIS });
@@ -165,11 +145,6 @@ export async function genererPdfReleve(r: ReleveAgence, signatures: Record<strin
   }
   ecrire('Heures relevées sur l\'application de suivi de chantier RBTP65.', M, y - 13, { taille: 7.5, couleur: GRIS });
 
-  pages.forEach((pg, i) => {
-    pg.drawLine({ start: { x: M, y: 48 }, end: { x: W - M, y: 48 }, thickness: 0.7, color: ORANGE });
-    const t1 = texte(ENTREPRISE.pied[0]), t2 = texte(`${r.agence} – semaine ${numeroSemaine(r.debut)} – page ${i + 1} / ${pages.length}`);
-    pg.drawText(t1, { x: M, y: 36, size: 7, font: R, color: GRIS });
-    pg.drawText(t2, { x: W - M - R.widthOfTextAtSize(t2, 7), y: 36, size: 7, font: R, color: GRIS });
-  });
+  piedsDePage(ch, `${r.agence} · semaine ${numeroSemaine(r.debut)}`);
   return doc.save();
 }

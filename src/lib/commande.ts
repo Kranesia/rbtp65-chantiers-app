@@ -98,129 +98,85 @@ export function adresseLivraison(c: Commande, chantier?: { nom: string; adresse?
 }
 
 export async function genererPdf(c: Commande, chantier?: { nom: string; adresse?: string; ville?: string } | null): Promise<Uint8Array> {
-  const doc = await PDFDocument.create();
-  doc.setTitle(`Bon de commande ${c.numero}`);
-  doc.setAuthor(ENTREPRISE.nom);
-  doc.setCreator('Application Chantiers RBTP65');
-  const R = await doc.embedFont(StandardFonts.Helvetica);
-  const G = await doc.embedFont(StandardFonts.HelveticaBold);
-  const logo = await doc.embedPng(LOGO_PNG_BASE64);
-  const W = 595.28, H = 841.89, M = 22;
-  const pages: PDFPage[] = [];
+  const { charte, nouvellePage, enTete, section, enteteTableau, piedsDePage, NUIT, FOND: F2, TRAIT: T2, GRIS: G2, ORANGE: O2, BLANC: B2 } = await import('./pdf-charte');
+  const ch = await charte(`Bon de commande ${c.numero}`);
+  const { W, H, M, R, G, T, ecrire } = ch;
+  let p = nouvellePage(ch);
+  let y = enTete(ch, p, {
+    titre: 'Bon de commande', reference: `N° ${c.numero}`, coordonnees: true, largeurLogo: 150,
+    lignes: [`Date : ${dateFr(c.date)}`, ...(c.livraison.date ? [`Livraison souhaitée : ${dateFr(c.livraison.date)}`] : []), ...(c.auteur ? [`Émis par : ${c.auteur}`] : [])],
+  });
 
-  const ecrire = (p: PDFPage, t: string, x: number, y: number, o: { taille?: number; police?: PDFFont; couleur?: ReturnType<typeof rgb>; droite?: boolean; centre?: boolean } = {}) => {
-    const taille = o.taille ?? 9, police = o.police ?? R, s = texte(t);
-    const w = police.widthOfTextAtSize(s, taille);
-    p.drawText(s, { x: o.droite ? x - w : o.centre ? x - w / 2 : x, y, size: taille, font: police, color: o.couleur ?? ENCRE });
-  };
+  // Fournisseur et livraison : deux cartes côte à côte.
+  const gap = 14, cw = (W - 2 * M - gap) / 2;
+  const blocs: [string, string[], boolean][] = [
+    ['Fournisseur', [c.fournisseur.nom || '—', c.fournisseur.rue, c.fournisseur.complement, [c.fournisseur.cp, c.fournisseur.ville].filter(Boolean).join(' '),
+      c.fournisseur.email, c.fournisseur.telephone, c.fournisseur.siret ? `SIRET ${c.fournisseur.siret}` : ''].filter(Boolean) as string[], true],
+    ['Livraison', [...adresseLivraison(c, chantier), ...(c.livraison.contact ? [`Contact : ${c.livraison.contact}`] : [])], false],
+  ];
+  const contenus = blocs.map(([, l]) => l.flatMap(x => couper(x, R, 9, cw - 24)));
+  const hb = 30 + Math.max(...contenus.map(l => l.length)) * 11.5;
+  blocs.forEach(([titre], k) => {
+    const x = M + k * (cw + gap);
+    p.drawRectangle({ x, y: y - hb, width: cw, height: hb, color: k === 0 ? B2 : F2, borderColor: T2, borderWidth: 0.7 });
+    p.drawRectangle({ x, y: y - hb, width: 3, height: hb, color: O2 });
+    ecrire(p, titre.toUpperCase(), x + 14, y - 16, { police: G, taille: 7, couleur: G2 });
+    contenus[k].forEach((l, i) => ecrire(p, l, x + 14, y - 31 - i * 11.5, { police: i === 0 && blocs[k][2] ? G : R, taille: i === 0 && blocs[k][2] ? 10 : 9 }));
+  });
+  y -= hb + 22;
 
-  const nouvellePage = () => {
-    const p = doc.addPage([W, H]);
-    pages.push(p);
-    return p;
-  };
-
-  // ---------- En-tête (première page) ----------
-  let p = nouvellePage();
-  const lw = 168, lh = lw / LOGO_RATIO;
-  p.drawImage(logo, { x: M + 4, y: H - 24 - lh, width: lw, height: lh });
-  let y = H - 34;
-  const xe = 205;
-  ecrire(p, ENTREPRISE.nom, xe, y, { taille: 13, police: G, couleur: ORANGE }); y -= 15;
-  ecrire(p, ENTREPRISE.activite, xe, y, { taille: 9.5, police: G }); y -= 12;
-  for (const l of ENTREPRISE.adresse) { ecrire(p, l, xe, y); y -= 11; }
-  for (const l of [`Tél. ${ENTREPRISE.telephone}`, ENTREPRISE.email, ENTREPRISE.web, ENTREPRISE.rcs, ENTREPRISE.tva]) { ecrire(p, l, xe, y); y -= 11; }
-
-  const xd = W - M - 4;
-  ecrire(p, 'BON DE', xd, H - 46, { taille: 24, couleur: ORANGE, droite: true });
-  ecrire(p, 'COMMANDE', xd, H - 72, { taille: 24, couleur: ORANGE, droite: true });
-  ecrire(p, `n° ${c.numero}`, xd, H - 89, { taille: 10.5, couleur: ORANGE, droite: true });
-  ecrire(p, `En date du :   ${dateFr(c.date)}`, xd, H - 104, { taille: 9, droite: true });
-  if (c.livraison.date) ecrire(p, `Livraison souhaitée :   ${dateFr(c.livraison.date)}`, xd, H - 117, { taille: 9, droite: true });
-
-  // ---------- Adresse de livraison / Fournisseur ----------
-  y = Math.min(y, H - 130) - 14;
-  const xf = 400, colW = 175;
-  ecrire(p, 'ADRESSE DE LIVRAISON', xe, y, { taille: 8, couleur: ORANGE });
-  ecrire(p, 'FOURNISSEUR', xf, y, { taille: 8, couleur: ORANGE });
-  p.drawLine({ start: { x: xe, y: y - 5 }, end: { x: xe + colW, y: y - 5 }, thickness: 0.7, color: ORANGE });
-  p.drawLine({ start: { x: xf, y: y - 5 }, end: { x: xf + colW, y: y - 5 }, thickness: 0.7, color: ORANGE });
-  let yl = y - 19, yf = y - 19;
-  const liv = adresseLivraison(c, chantier);
-  for (const l of liv) for (const s of couper(l, R, 9, colW)) { ecrire(p, s, xe, yl); yl -= 11; }
-  if (c.livraison.contact) for (const s of couper(`Contact : ${c.livraison.contact}`, R, 9, colW)) { ecrire(p, s, xe, yl); yl -= 11; }
-  const f = c.fournisseur;
-  for (const s of couper(f.nom || '—', G, 9, colW)) { ecrire(p, s, xf, yf, { police: G }); yf -= 11; }
-  for (const l of [f.rue, f.complement, [f.cp, f.ville].filter(Boolean).join(' '), f.siret ? `SIRET : ${f.siret}` : '']) {
-    if (!l) continue;
-    for (const s of couper(l, R, 9, colW)) { ecrire(p, s, xf, yf); yf -= 11; }
-  }
-  y = Math.min(yl, yf) - 22;
-
-  // ---------- Tableau des lignes ----------
-  const cols = { n: M + 6, des: M + 36, qte: 395, unite: 425, pu: 500, total: W - M - 6 };
-  const desW = cols.qte - 30 - cols.des;
-  const entete = (pg: PDFPage, yy: number) => {
-    pg.drawRectangle({ x: M, y: yy - 7, width: W - 2 * M, height: 21, color: ORANGE });
-    ecrire(pg, 'N°', cols.n, yy, { police: G, couleur: BLANC, taille: 8.5 });
-    ecrire(pg, 'Désignation', cols.des, yy, { police: G, couleur: BLANC, taille: 8.5 });
-    ecrire(pg, 'Qté.', cols.qte, yy, { police: G, couleur: BLANC, taille: 8.5, droite: true });
-    ecrire(pg, 'Unité', cols.unite, yy, { police: G, couleur: BLANC, taille: 8.5, centre: true });
-    ecrire(pg, 'Prix U. HT', cols.pu, yy, { police: G, couleur: BLANC, taille: 8.5, droite: true });
-    ecrire(pg, 'Total HT', cols.total, yy, { police: G, couleur: BLANC, taille: 8.5, droite: true });
-    return yy - 22;
-  };
+  // Lignes de la commande
+  y = section(ch, p, y, 'Articles commandés', `${c.lignes.length} ligne${c.lignes.length > 1 ? 's' : ''}`);
+  const cols = { n: M + 8, des: M + 30, qte: 380, unite: 412, pu: 488, total: W - M - 8 };
+  const desW = cols.qte - 36 - cols.des;
+  const entete = (pg: PDFPage, yy: number) => enteteTableau(ch, pg, yy, [
+    { titre: 'N°', x: cols.n }, { titre: 'DÉSIGNATION', x: cols.des }, { titre: 'QTÉ', x: cols.qte, aligne: 'd' },
+    { titre: 'UNITÉ', x: cols.unite, aligne: 'c' }, { titre: 'PRIX U. HT', x: cols.pu, aligne: 'd' }, { titre: 'TOTAL HT', x: cols.total, aligne: 'd' }]);
   y = entete(p, y);
-  const BAS = 120; // place réservée au pied de page
+  const BAS = 110;
   c.lignes.forEach((l, i) => {
-    const des = couper(l.designation + (l.ref ? `\nRéf. ${l.ref}` : ''), R, 9, desW);
-    const h = des.length * 11 + 8;
-    if (y - h < BAS) { p = nouvellePage(); y = entete(p, H - 50); }
-    p.drawRectangle({ x: M, y: y - h + 9, width: W - 2 * M, height: h, color: FOND });
-    p.drawLine({ start: { x: M, y: y - h + 9 }, end: { x: W - M, y: y - h + 9 }, thickness: 0.5, color: TRAIT });
-    ecrire(p, String(i + 1), cols.n, y - 2);
-    des.forEach((s, k) => ecrire(p, s, cols.des, y - 2 - k * 11, { couleur: k > 0 && s.startsWith('Réf.') ? GRIS : ENCRE }));
-    ecrire(p, nombre(Number(l.qte) || 0), cols.qte, y - 2, { droite: true });
-    ecrire(p, l.unite || '', cols.unite, y - 2, { centre: true });
-    ecrire(p, euros(Number(l.pu) || 0), cols.pu, y - 2, { droite: true });
-    ecrire(p, euros(arrondi((Number(l.qte) || 0) * (Number(l.pu) || 0))), cols.total, y - 2, { droite: true });
+    const des = couper(l.designation, R, 9.5, desW);
+    const h = des.length * 12 + (l.ref ? 11 : 0) + 10;
+    if (y - h < BAS) { p = nouvellePage(ch); y = entete(p, H - 50); }
+    if (i % 2 === 1) p.drawRectangle({ x: M, y: y - h + 8, width: W - 2 * M, height: h, color: F2 });
+    ecrire(p, String(i + 1), cols.n, y - 3, { couleur: G2 });
+    des.forEach((s, k) => ecrire(p, s, cols.des, y - 3 - k * 12, { taille: 9.5 }));
+    if (l.ref) ecrire(p, `Réf. ${l.ref}`, cols.des, y - 3 - des.length * 12, { taille: 7.8, couleur: G2 });
+    ecrire(p, nombre(Number(l.qte) || 0), cols.qte, y - 3, { droite: true, taille: 9.5 });
+    ecrire(p, l.unite || '', cols.unite, y - 3, { centre: true, couleur: G2 });
+    ecrire(p, euros(Number(l.pu) || 0), cols.pu, y - 3, { droite: true, taille: 9.5 });
+    ecrire(p, euros(arrondi((Number(l.qte) || 0) * (Number(l.pu) || 0))), cols.total, y - 3, { droite: true, taille: 9.5, police: G });
+    p.drawLine({ start: { x: M, y: y - h + 8 }, end: { x: W - M, y: y - h + 8 }, thickness: 0.4, color: T2 });
     y -= h;
   });
 
-  // ---------- Totaux, remarques, signature ----------
+  // Totaux, remarques, signature
   const t = totaux(c);
-  const hBloc = 92 + 110;
-  if (y - hBloc < BAS) { p = nouvellePage(); y = H - 50; }
-  y -= 14;
-  const xt = 345, wt = W - M - xt;
-  p.drawRectangle({ x: xt, y: y - 52, width: wt, height: 52, borderColor: TRAIT, borderWidth: 0.7, color: BLANC });
-  ecrire(p, 'Total HT', xt + 8, y - 16); ecrire(p, euros(t.ht), W - M - 8, y - 16, { droite: true });
-  p.drawLine({ start: { x: xt, y: y - 26 }, end: { x: W - M, y: y - 26 }, thickness: 0.5, color: TRAIT });
-  ecrire(p, `TVA ${ENTREPRISE.tauxTva} %`, xt + 8, y - 42); ecrire(p, euros(t.tva), W - M - 8, y - 42, { droite: true });
-  p.drawRectangle({ x: xt, y: y - 78, width: wt, height: 26, color: ORANGE });
-  ecrire(p, 'Total TTC', xt + 8, y - 69, { police: G, couleur: BLANC, taille: 12 });
-  ecrire(p, euros(t.ttc), W - M - 8, y - 69, { police: G, couleur: BLANC, taille: 12, droite: true });
-
+  if (y - 210 < BAS) { p = nouvellePage(ch); y = H - 50; }
+  y -= 16;
+  const xt = 340, wt = W - M - xt;
+  ecrire(p, 'Total HT', xt + 10, y - 12, { couleur: G2 }); ecrire(p, euros(t.ht), W - M - 10, y - 12, { droite: true, taille: 10 });
+  ecrire(p, `TVA ${ENTREPRISE.tauxTva} %`, xt + 10, y - 30, { couleur: G2 }); ecrire(p, euros(t.tva), W - M - 10, y - 30, { droite: true, taille: 10 });
+  p.drawRectangle({ x: xt, y: y - 70, width: wt, height: 30, color: NUIT });
+  ecrire(p, 'TOTAL TTC', xt + 10, y - 59, { police: T, couleur: B2, taille: 11 });
+  ecrire(p, euros(t.ttc), W - M - 10, y - 60, { police: T, couleur: O2, taille: 15, droite: true });
   if (c.notes?.trim()) {
-    ecrire(p, 'Remarques', M, y - 16, { police: G, taille: 9, couleur: ORANGE });
-    couper(c.notes, R, 9, xt - M - 20).slice(0, 8).forEach((s, k) => ecrire(p, s, M, y - 30 - k * 11));
+    const lignes = couper(c.notes, R, 9, xt - M - 34).slice(0, 9);
+    const h = 30 + lignes.length * 11.5;
+    p.drawRectangle({ x: M, y: y - h, width: xt - M - 18, height: h, color: F2 });
+    p.drawRectangle({ x: M, y: y - h, width: 3, height: h, color: O2 });
+    ecrire(p, 'REMARQUES', M + 14, y - 15, { police: G, taille: 7, couleur: G2 });
+    lignes.forEach((s, k) => ecrire(p, s, M + 14, y - 30 - k * 11.5));
   }
-  const ys = y - 92;
-  p.drawRectangle({ x: xt, y: ys - 100, width: wt, height: 100, borderColor: TRAIT, borderWidth: 0.9, color: BLANC });
-  ecrire(p, 'Mention « Bon pour accord », date et signature', xt + 8, ys - 16, { taille: 8.5 });
+  const ys = y - 90;
+  p.drawRectangle({ x: xt, y: ys - 92, width: wt, height: 92, borderColor: T2, borderWidth: 0.8, color: B2 });
+  ecrire(p, 'BON POUR ACCORD DU FOURNISSEUR', xt + 10, ys - 15, { police: G, taille: 7, couleur: G2 });
+  ecrire(p, 'Date, cachet et signature', xt + 10, ys - 27, { taille: 8, couleur: G2 });
 
-  // ---------- Pied de page et filigrane ----------
-  pages.forEach((pg, i) => {
-    pg.drawLine({ start: { x: M, y: 58 }, end: { x: W - M, y: 58 }, thickness: 0.7, color: ORANGE });
-    ENTREPRISE.pied.forEach((l, k) => ecrire(pg, l, M, 44 - k * 10, { taille: 7, couleur: GRIS }));
-    ecrire(pg, `Page ${i + 1} / ${pages.length}`, W - M, 44, { taille: 7, couleur: GRIS, droite: true });
-    ecrire(pg, `Bon de commande n°${c.numero}`, W - M, 34, { taille: 7, couleur: GRIS, droite: true });
-    if (c.statut === 'annulée') {
-      pg.drawText('Annulé', { x: 140, y: 300, size: 90, font: G, color: rgb(1, 0.6, 0.6), opacity: 0.35, rotate: degrees(35) });
-    }
-  });
-
-  return doc.save();
+  piedsDePage(ch, `Bon de commande ${c.numero}`, true);
+  if (c.statut === 'annulée') ch.pages.forEach(pg => pg.drawText('ANNULÉ', { x: 130, y: 300, size: 90, font: G, color: rgb(0.85, 0.3, 0.25), opacity: 0.18, rotate: degrees(35) }));
+  void LOGO_PNG_BASE64; void LOGO_RATIO; void StandardFonts; void PDFDocument;
+  return ch.doc.save();
 }
 
 export const nomFichier = (c: Commande) => `bon-de-commande-${c.numero.toLowerCase()}-rbtp65.pdf`;
