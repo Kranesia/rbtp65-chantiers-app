@@ -131,7 +131,8 @@ export function libelleEmplacement(cle: string | undefined, vehicules: { id: str
 }
 /** Emplacements possibles : dépôt, container, puis les véhicules actifs de la flotte (camions et utilitaires d'abord). */
 export function emplacements(vehicules: { id: string; nom: string; categorie?: string; actif?: boolean }[]): { cle: string; libelle: string }[] {
-  const v = vehicules.filter(x => x.actif !== false && x.categorie !== 'Petit matériel')
+  // Seuls les véhicules qui transportent du matériel : camions, utilitaires, remorques (pas les engins).
+  const v = vehicules.filter(x => x.actif !== false && ['Camion', 'Utilitaire', 'Remorque'].includes(x.categorie ?? ''))
     .sort((a, b) => Number(!['Camion', 'Utilitaire'].includes(a.categorie ?? '')) - Number(!['Camion', 'Utilitaire'].includes(b.categorie ?? '')) || a.nom.localeCompare(b.nom));
   return [...EMPLACEMENTS.map(e => ({ cle: e, libelle: e })), ...v.map(x => ({ cle: `veh:${x.id}`, libelle: x.nom }))];
 }

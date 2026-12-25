@@ -2,6 +2,7 @@ import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useData } from '../../lib/store';
 import { aValider } from '../../lib/validation';
 import { C, F, useLarge, type NomIcone } from '../../components/ui';
@@ -15,6 +16,9 @@ const icone = (actif: NomIcone, inactif: NomIcone) => ({ color, size, focused }:
 export default function Onglets() {
   const { pret, session, profil, saisies, reglages } = useData();
   const large = useLarge();
+  // Barre du bas : place pour l'icône et le libellé, plus la barre d'accueil de l'iPhone (zone sûre du bas).
+  const insets = useSafeAreaInsets();
+  const bas = Math.min(insets.bottom, 34);
   if (!pret) return <View style={{ flex: 1, justifyContent: 'center', backgroundColor: C.nuit }}><ActivityIndicator color="#fff" /></View>;
   if (!session) return <Redirect href="/login" />;
   const conducteur = profil?.role === 'conducteur';
@@ -27,11 +31,13 @@ export default function Onglets() {
       tabBarVariant: large ? 'material' : 'uikit',
       tabBarStyle: large
         ? { backgroundColor: C.nuit, borderRightColor: '#3a3a3a', width: 230, minWidth: 230, maxWidth: 230, paddingTop: 16 }
-        : { backgroundColor: '#ffffff', borderTopColor: C.line }, // hauteur laissée au système : sur iPhone elle inclut la barre d'accueil
+        : { backgroundColor: '#ffffff', borderTopColor: C.line, height: (bas ? 58 : 64) + bas, paddingTop: 6, paddingBottom: bas ? bas - 4 : 10 },
       tabBarActiveTintColor: C.acc,
       tabBarInactiveTintColor: large ? '#b8b2aa' : '#8b857d',
-      tabBarLabelStyle: { fontFamily: F.sb, fontSize: large ? 14 : 11 },
-      tabBarItemStyle: large ? { borderRadius: 10, marginHorizontal: 8, marginVertical: 2, justifyContent: 'flex-start' } : undefined,
+      tabBarLabelStyle: large ? { fontFamily: F.sb, fontSize: 14 } : { fontFamily: F.sb, fontSize: 11, lineHeight: 14, height: 15, marginTop: 2, flexShrink: 0 },
+      // L'icône ne doit pas prendre toute la hauteur (sinon le libellé est écrasé).
+      tabBarIconStyle: large ? undefined : { flexGrow: 0, flexShrink: 0, height: 28 },
+      tabBarItemStyle: large ? { borderRadius: 10, marginHorizontal: 8, marginVertical: 2, justifyContent: 'flex-start' } : { paddingVertical: 2, justifyContent: 'center' },
       tabBarActiveBackgroundColor: large ? 'rgba(240,135,0,0.14)' : undefined,
     }}>
       <Tabs.Screen name="index" options={{ ...cache, title: 'Accueil', tabBarIcon: icone('home', 'home-outline'), tabBarBadge: nb || undefined, tabBarBadgeStyle: { backgroundColor: C.acc, color: C.accTxt, fontFamily: F.b } }} />

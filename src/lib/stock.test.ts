@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { articlePourCode, articlePourLigne, contenuQR, etatArticle, propositionsCommande, qteA, saisiePourMouvement, stockBas, valeurTotale, type ArticleStock, type MouvementStock } from './stock';
+import { articlePourCode, emplacements, articlePourLigne, contenuQR, etatArticle, propositionsCommande, qteA, saisiePourMouvement, stockBas, valeurTotale, type ArticleStock, type MouvementStock } from './stock';
 
 const tuyau: ArticleStock = { id: 'a', nom: 'Tuyau PVC CR8 Ø200', unite: 'ml', seuil: 20, actif: true, produit: 'p1' };
 const m = (o: Partial<MouvementStock>): MouvementStock => ({ id: Math.random().toString(), article_id: 'a', date: '2026-12-01', type: 'entree', qte: 0, ...o });
@@ -67,5 +67,10 @@ describe('stock', () => {
     expect(p[0].fournisseur).toBe('Frans Bonhomme');
     expect(p[0].lignes.map(x => [x.article.id, x.qte, x.pu])).toEqual([['a', 25, 10], ['b', 10, 85]]);
     expect(p[0].total).toBe(1100);
+  });
+
+  it('emplacements : dépôt, container, camions et utilitaires (pas les engins)', () => {
+    const e = emplacements([{ id: 'p', nom: 'Pelle 6T5', categorie: 'Engin' }, { id: 't', nom: 'Ford Transit', categorie: 'Utilitaire' }, { id: 'c', nom: 'Camion 6x4', categorie: 'Camion' }]);
+    expect(e.map(x => x.libelle)).toEqual(['Dépôt', 'Container chantier', 'Camion 6x4', 'Ford Transit']);
   });
 });

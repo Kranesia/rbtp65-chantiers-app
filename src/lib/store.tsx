@@ -2,7 +2,7 @@
 // Tout est gardé sur le téléphone ; les modifications partent dans une file d'attente
 // envoyée à Supabase dès que le réseau revient, puis on récupère les changements des autres.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import Storage from './kv';
 import { randomUUID } from 'expo-crypto';
@@ -246,7 +246,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     if (!session) return;
     synchroniser();
     const net = NetInfo.addEventListener(s => {
-      const ok = Boolean(s.isConnected && s.isInternetReachable !== false);
+      // Sur le site, le test d'accès à internet de NetInfo (adresse Google) est souvent bloqué sur iPhone :
+      // on se fie à l'état de connexion du téléphone ; les erreurs d'envoi restent affichées à part.
+      const ok = Platform.OS === 'web' ? Boolean(s.isConnected) : Boolean(s.isConnected && s.isInternetReachable !== false);
       setEnLigne(ok);
       if (ok) synchroniser();
     });
