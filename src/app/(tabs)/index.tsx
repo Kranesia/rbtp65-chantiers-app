@@ -13,6 +13,7 @@ import { alertes as alertesFlotte } from '../../lib/flotte';
 import { aValider } from '../../lib/validation';
 import { stockBas } from '../../lib/stock';
 import { chantiersEnCours, heuresParSemaine, journee, lundi, salutation } from '../../lib/accueil';
+import { prochainJourOuvre } from '../../lib/planning';
 import {
   Badge, Bouton, C, Carte, Choix, Ecran, EtatVide, F, Jauge, LigneListe, SectionTitre, Tuile, useLarge, type NomIcone,
 } from '../../components/ui';
@@ -64,6 +65,9 @@ export default function Accueil() {
   const chantier = chantiers.find(c => c.id === cur && c.statut !== 'terminé');
   const jour = useMemo(() => (chantier ? journee(saisies, chantier.id, auj) : null), [saisies, chantier, auj]);
   const rapport = chantier ? rapports.find(r => r.chantier_id === chantier.id && r.date === auj) : undefined;
+  const prevu = chantier ? d.planning.find(a => a.chantier_id === chantier.id && a.date === auj) : undefined;
+  const demain = prochainJourOuvre(auj);
+  const nbDemain = d.planning.filter(a => a.date === demain).length;
 
   const stats = useMemo(() => {
     if (!admin) return null;
@@ -125,6 +129,14 @@ export default function Accueil() {
                   <Badge icone="document-text" texte={rapport ? 'Rapport fait' : 'Rapport à faire'} ton={rapport ? 'ok' : 'alerte'} />
                   {jour!.livraisons ? <Badge icone="cube" texte={`${jour!.livraisons} livraison${jour!.livraisons > 1 ? 's' : ''}`} ton="info" /> : null}
                 </View>
+                {prevu ? (
+                  <Text style={{ fontFamily: F.r, fontSize: 13.5, color: C.mute }}>
+                    Prévu au planning{prevu.debut ? ` (${prevu.debut})` : ''} : {prevu.personnes.map(p => {
+                      const ok = jour!.personnes.some(x => x.nom === p.nom);
+                      return `${p.nom}${ok ? ' ✓' : ''}`;
+                    }).join(', ') || 'personne'}{prevu.vehicules.length ? ` · ${prevu.vehicules.map(v => d.flotte.find(x => x.id === v)?.nom ?? '').join(', ')}` : ''}
+                  </Text>
+                ) : null}
                 {jour!.personnes.length ? (
                   <View>
                     {jour!.personnes.map((p, i) => (
@@ -144,6 +156,7 @@ export default function Accueil() {
         <View style={{ flex: large ? 1 : undefined, width: large ? undefined : '100%', gap: 12 }}>
           <SectionTitre>Actions rapides</SectionTitre>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+            <Action icone="calendar" titre="Planning" detail={nbDemain ? `${nbDemain} chantier${nbDemain > 1 ? 's' : ''} prévu${nbDemain > 1 ? 's' : ''} le ${demain.slice(8, 10)}/${demain.slice(5, 7)}` : 'Équipes et engins de la semaine'} lien="/planning" />
             <Action icone="people" titre="Heures de l'équipe" detail="Tout le monde en une fois" lien="/equipe" />
             <Action icone="document-text" titre={rapport ? 'Rapport du jour' : 'Faire le rapport'} detail="Météo, travaux, photos" lien="/rapport" />
             <Action icone="cube" titre="Livraison" detail="Matériaux, photo du BL" lien={{ pathname: '/saisir', params: { type: 'mat' } }} />

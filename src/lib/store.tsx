@@ -16,8 +16,9 @@ import type { Evenement, Vehicule } from './flotte';
 import { avecValidation } from './validation';
 import type { Facture } from './controle';
 import { etatArticle, saisiePourMouvement, type ArticleStock, type MouvementStock } from './stock';
+import type { Affectation } from './planning';
 
-type Table = 'chantiers' | 'saisies' | 'reglages' | 'commandes' | 'rapports' | 'signatures' | 'flotte' | 'flotte_journal' | 'flotte_couts' | 'stock_articles' | 'stock_mouvements';
+type Table = 'chantiers' | 'saisies' | 'reglages' | 'commandes' | 'rapports' | 'signatures' | 'flotte' | 'flotte_journal' | 'flotte_couts' | 'stock_articles' | 'stock_mouvements' | 'planning';
 type Op = { table: Table; id: string; row: Record<string, unknown> };
 type Profil = { nom: string; role: 'admin' | 'chef' | 'conducteur'; actif: boolean };
 export type Membre = { id: string; prenom: string; nom: string; role?: string };
@@ -38,6 +39,7 @@ type Etat = {
   factures: Record<string, Facture>;
   stockArticles: Record<string, ArticleStock>;
   stockMouvements: Record<string, MouvementStock>;
+  planning: Record<string, Affectation>;
   reglages: Reglages;
   curseurs: Partial<Record<TableLue | 'reglages', string>>;
   file: Op[];
@@ -46,7 +48,7 @@ type Etat = {
 };
 
 const CLE = 'etat-v1';
-const VIDE: Etat = { chantiers: {}, saisies: {}, catalogue: {}, equipe: {}, commandes: {}, rapports: {}, devis: {}, signatures: {}, fournisseurs: {}, flotte: {}, journalFlotte: {}, coutsFlotte: {}, factures: {}, stockArticles: {}, stockMouvements: {}, reglages: REGLAGES_DEFAUT, curseurs: {}, file: [] };
+const VIDE: Etat = { chantiers: {}, saisies: {}, catalogue: {}, equipe: {}, commandes: {}, rapports: {}, devis: {}, signatures: {}, fournisseurs: {}, flotte: {}, journalFlotte: {}, coutsFlotte: {}, factures: {}, stockArticles: {}, stockMouvements: {}, planning: {}, reglages: REGLAGES_DEFAUT, curseurs: {}, file: [] };
 
 export const nouvelId = () => randomUUID();
 
@@ -72,8 +74,10 @@ const depuisLigneSignature = (r: any): Signature => ({ ...(r.data ?? {}), id: r.
 export type Devis = { id: string; numero: string; client?: string; objet?: string; montant_ht?: number; statut?: string; emis_le?: string; budget?: PosteBudget[] | null; budget_maj?: string };
 export type { PosteBudget } from './calc';
 import type { PosteBudget } from './calc';
-type TableLue = 'chantiers' | 'saisies' | 'catalogue' | 'costructor_equipe' | 'commandes' | 'costructor_fournisseurs' | 'rapports' | 'costructor_devis' | 'signatures' | 'flotte' | 'flotte_journal' | 'flotte_couts' | 'costructor_factures' | 'stock_articles' | 'stock_mouvements';
-const CLES: Record<TableLue, keyof Etat> = { chantiers: 'chantiers', saisies: 'saisies', catalogue: 'catalogue', costructor_equipe: 'equipe', commandes: 'commandes', costructor_fournisseurs: 'fournisseurs', rapports: 'rapports', costructor_devis: 'devis', signatures: 'signatures', flotte: 'flotte', flotte_journal: 'journalFlotte', flotte_couts: 'coutsFlotte', costructor_factures: 'factures', stock_articles: 'stockArticles', stock_mouvements: 'stockMouvements' };
+type TableLue = 'chantiers' | 'saisies' | 'catalogue' | 'costructor_equipe' | 'commandes' | 'costructor_fournisseurs' | 'rapports' | 'costructor_devis' | 'signatures' | 'flotte' | 'flotte_journal' | 'flotte_couts' | 'costructor_factures' | 'stock_articles' | 'stock_mouvements' | 'planning';
+const CLES: Record<TableLue, keyof Etat> = { chantiers: 'chantiers', saisies: 'saisies', catalogue: 'catalogue', costructor_equipe: 'equipe', commandes: 'commandes', costructor_fournisseurs: 'fournisseurs', rapports: 'rapports', costructor_devis: 'devis', signatures: 'signatures', flotte: 'flotte', flotte_journal: 'journalFlotte', flotte_couts: 'coutsFlotte', costructor_factures: 'factures', stock_articles: 'stockArticles', stock_mouvements: 'stockMouvements', planning: 'planning' };
+const versLigneAffectation = (a: Affectation) => { const { id, date, chantier_id, supprime, updated_at: _u, ...data } = a; return { id, date, chantier_id, data, supprime: Boolean(supprime) }; };
+const depuisLigneAffectation = (r: any): Affectation => ({ personnes: [], vehicules: [], ...(r.data ?? {}), id: r.id, date: r.date, chantier_id: r.chantier_id, updated_at: r.updated_at, supprime: r.supprime });
 const versLigneArticle = (a: ArticleStock) => { const { id, supprime, updated_at: _u, ...data } = a; return { id, data, supprime: Boolean(supprime) }; };
 const depuisLigneArticle = (r: any): ArticleStock => ({ actif: true, unite: 'u', ...(r.data ?? {}), id: r.id, updated_at: r.updated_at, supprime: r.supprime });
 const versLigneMouvement = (m: MouvementStock) => { const { id, article_id, date, supprime, updated_at: _u, ...data } = m; return { id, article_id, date, data, supprime: Boolean(supprime) }; };
@@ -112,6 +116,9 @@ type Ctx = {
   factures: Facture[];
   stockArticles: ArticleStock[];
   stockMouvements: MouvementStock[];
+  planning: Affectation[];
+  enregistrerAffectation: (a: Affectation) => void;
+  supprimerAffectation: (id: string) => void;
   enregistrerArticle: (a: ArticleStock) => void;
   enregistrerMouvement: (m: MouvementStock) => void;
   supprimerMouvement: (id: string) => void;
@@ -192,7 +199,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           for (const r of data) {
             if (attente.has(`${table}:${r.id}`)) continue;
             if (r.supprime) { delete coll[r.id]; continue; }
-            coll[r.id] = table === 'saisies' ? depuisLigneSaisie(r) : table === 'commandes' ? depuisLigneCommande(r) : table === 'rapports' ? depuisLigneRapport(r) : table === 'signatures' ? depuisLigneSignature(r) : table === 'flotte' ? depuisLigneVehicule(r) : table === 'flotte_journal' ? depuisLigneEvenement(r) : table === 'stock_articles' ? depuisLigneArticle(r) : table === 'stock_mouvements' ? depuisLigneMouvement(r) : r;
+            coll[r.id] = table === 'saisies' ? depuisLigneSaisie(r) : table === 'commandes' ? depuisLigneCommande(r) : table === 'rapports' ? depuisLigneRapport(r) : table === 'signatures' ? depuisLigneSignature(r) : table === 'flotte' ? depuisLigneVehicule(r) : table === 'flotte_journal' ? depuisLigneEvenement(r) : table === 'stock_articles' ? depuisLigneArticle(r) : table === 'stock_mouvements' ? depuisLigneMouvement(r) : table === 'planning' ? depuisLigneAffectation(r) : r;
           }
           return { ...e, [cle]: coll, curseurs: { ...e.curseurs, [table]: data[data.length - 1].updated_at } };
         });
@@ -216,6 +223,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     if (ref.current.profil?.role === 'admin') await tirer('costructor_factures');
     await tirer('stock_articles');
     await tirer('stock_mouvements');
+    await tirer('planning');
     const { data: reg, error } = await supabase.from('reglages').select('*').eq('id', 1).maybeSingle();
     if (error) throw error;
     if (reg && !attente.has('reglages:1')) maj(e => ({ ...e, reglages: { ...REGLAGES_DEFAUT, ...reg.data } }));
@@ -315,6 +323,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     enFile({ table: 'signatures', id: x.id, row: versLigneSignature(x) });
   }, [maj, enFile]);
 
+  const enregistrerAffectation = useCallback((a: Affectation) => {
+    maj(e => ({ ...e, planning: { ...e.planning, [a.id]: a } }));
+    enFile({ table: 'planning', id: a.id, row: versLigneAffectation(a) });
+  }, [maj, enFile]);
+
+  const supprimerAffectation = useCallback((id: string) => {
+    const a = ref.current.planning?.[id]; if (!a) return;
+    maj(e => { const c = { ...e.planning }; delete c[id]; return { ...e, planning: c }; });
+    enFile({ table: 'planning', id, row: versLigneAffectation({ ...a, supprime: true }) });
+  }, [maj, enFile]);
+
   const enregistrerArticle = useCallback((a: ArticleStock) => {
     maj(e => ({ ...e, stockArticles: { ...e.stockArticles, [a.id]: a } }));
     enFile({ table: 'stock_articles', id: a.id, row: versLigneArticle(a) });
@@ -404,13 +423,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     factures: Object.values(etat.factures ?? {}).map(f => ({ ...f, ht: Number(f.ht) || 0 })).sort((a, b) => b.date.localeCompare(a.date)),
     stockArticles: Object.values(etat.stockArticles ?? {}).filter(a => !a.supprime).sort((a, b) => a.nom.localeCompare(b.nom)),
     stockMouvements: Object.values(etat.stockMouvements ?? {}).filter(m => !m.supprime).sort((a, b) => b.date.localeCompare(a.date) || (b.updated_at ?? '').localeCompare(a.updated_at ?? '')),
+    planning: Object.values(etat.planning ?? {}).filter(a => !a.supprime).sort((a, b) => a.date.localeCompare(b.date) || (a.debut ?? '').localeCompare(b.debut ?? '')),
+    enregistrerAffectation, supprimerAffectation,
     enregistrerArticle, enregistrerMouvement, supprimerMouvement,
     enregistrerVehicule, supprimerVehicule, enregistrerEvenement, supprimerEvenement,
     reglages: etat.reglages,
     enregistrerCommande, supprimerCommande,
     enregistrerSaisie, supprimerSaisie, enregistrerChantier, supprimerChantier, enregistrerReglages,
     synchroniser, deconnexion,
-  }), [etat, pret, session, enLigne, synchro, erreur, enregistrerArticle, enregistrerMouvement, supprimerMouvement, enregistrerVehicule, supprimerVehicule, enregistrerEvenement, supprimerEvenement, enregistrerSignature, enregistrerRapport, supprimerRapport, enregistrerCommande, supprimerCommande, enregistrerSaisie, supprimerSaisie, enregistrerChantier, supprimerChantier, enregistrerReglages, synchroniser, deconnexion]);
+  }), [etat, pret, session, enLigne, synchro, erreur, enregistrerAffectation, supprimerAffectation, enregistrerArticle, enregistrerMouvement, supprimerMouvement, enregistrerVehicule, supprimerVehicule, enregistrerEvenement, supprimerEvenement, enregistrerSignature, enregistrerRapport, supprimerRapport, enregistrerCommande, supprimerCommande, enregistrerSaisie, supprimerSaisie, enregistrerChantier, supprimerChantier, enregistrerReglages, synchroniser, deconnexion]);
 
   return <DataContext.Provider value={valeur}>{children}</DataContext.Provider>;
 }

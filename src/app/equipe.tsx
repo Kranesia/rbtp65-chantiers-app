@@ -13,16 +13,27 @@ const TACHES = ['Terrassement', 'Réseaux EU/EP', 'Empierrement', 'Enrobés', 'B
 const il_y_a = (j: number) => { const d = new Date(); d.setDate(d.getDate() - j); return ymd(d); };
 
 export default function EcranEquipe() {
-  const { chantiers, saisies, equipe, reglages, enregistrerSaisie } = useData();
+  const { chantiers, saisies, equipe, reglages, planning, enregistrerSaisie } = useData();
   const { cur, setCur } = useSelection();
   const [date, setDate] = useState(today());
-  const [debut, setDebut] = useState('07:30');
+  // Pré-remplissage : l'équipe et l'heure prévues au planning, sinon l'équipe du dernier jour sur ce chantier.
+  const prevu = (chantierId: string, jour: string) => planning.find(a => a.chantier_id === chantierId && a.date === jour);
+  const [debut, setDebut] = useState(() => (cur && prevu(cur, today())?.debut) || '07:30');
   const [fin, setFin] = useState('16:30');
   const [pause, setPause] = useState('1');
   const [tache, setTache] = useState('');
-  const [ajouts, setAjouts] = useState<Personne[]>([]);
+  const [ajouts, setAjouts] = useState<Personne[]>(() => {
+    const a = cur ? prevu(cur, today()) : undefined;
+    const base = personnesConnues(equipe, saisies, il_y_a(90));
+    return (a?.personnes ?? []).filter(x => !base.some(y => y.cle === x.cle)).map(x => ({ cle: x.cle, nom: x.nom, statut: x.statut ?? 'Intérimaire', agence: x.agence, coef: x.coef, taux: x.taux }));
+  });
   const connues = useMemo(() => [...personnesConnues(equipe, saisies, il_y_a(90)), ...ajouts], [equipe, saisies, ajouts]);
-  const [coches, setCoches] = useState<Set<string>>(() => new Set(cur ? equipeHabituelle(saisies, cur, today(), personnesConnues(equipe, saisies, il_y_a(90))) : []));
+  const preselection = (chantierId: string, jour: string, liste: Personne[]) => {
+    const a = prevu(chantierId, jour);
+    return a ? a.personnes.map(x => x.cle) : equipeHabituelle(saisies, chantierId, jour, liste);
+  };
+  const [coches, setCoches] = useState<Set<string>>(() => new Set(cur ? preselection(cur, today(), personnesConnues(equipe, saisies, il_y_a(90))) : []));
+  const depuisPlanning = Boolean(cur && prevu(cur, today()));
   const [exceptions, setExceptions] = useState<Record<string, string>>({});
   const [nouveau, setNouveau] = useState({ nom: '', statut: 'Intérimaire' as Personne['statut'], agence: reglages.agences[0]?.nom ?? '' });
   const [msg, setMsg] = useState<string>();
@@ -89,10 +100,10 @@ export default function EcranEquipe() {
       <Stack.Screen options={{ headerShown: true, title: "Heures de l'équipe", headerBackTitle: 'Retour', ...STYLE_ENTETE }} />
       <Ecran>
         <Carte>
-          <Choix label="Chantier" value={cur} onChange={id => { setCur(id); setCoches(new Set(equipeHabituelle(saisies, id, date, connues))); }} recherche
+          <Choix label="Chantier" value={cur} onChange={id => { setCur(id); setCoches(new Set(preselection(id, date, connues))); const a = prevu(id, date); if (a?.debut) setDebut(a.debut); }} recherche
             options={chantiers.filter(c => c.statut !== 'terminé').map(c => ({ value: c.id, label: c.nom, detail: c.ville }))} placeholder="Choisir un chantier" />
           {chantier ? <Note>{zoneLabel(zone)} · panier après {reglages.panierHeure.replace(':', 'h')}</Note> : null}
-          <ChampDate label="Date" value={date} onChange={setDate} />
+          <ChampDate label="Date" value={date} onChange={d => { setDate(d); if (cur) { setCoches(new Set(preselection(cur, d, connues))); const a = prevu(cur, d); if (a?.debut) setDebut(a.debut); } }} />
           <Ligne>
             <ChampDate mode="time" label="Début" value={debut} onChange={setDebut} />
             <ChampDate mode="time" label="Fin" value={fin} onChange={setFin} />
@@ -107,7 +118,7 @@ export default function EcranEquipe() {
             <Titre>Qui était là ?</Titre>
             <Text style={{ fontSize: 15, fontWeight: '700', color: C.acc }}>{choisis.length} coché{choisis.length > 1 ? 's' : ''}</Text>
           </Ligne>
-          <Note>Cochés d'office : l'équipe du dernier jour sur ce chantier.</Note>
+          <Note>{depuisPlanning ? 'Cochés d\'office : l\'équipe prévue au planning.' : 'Cochés d\'office : l\'équipe du dernier jour sur ce chantier.'}</Note>
           {salaries.length ? <Text style={s.groupe}>Salariés</Text> : null}
           {salaries.map(ligne)}
           {interims.length ? <Text style={s.groupe}>Intérimaires</Text> : null}

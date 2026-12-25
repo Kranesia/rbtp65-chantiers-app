@@ -9,6 +9,7 @@ import { alertes, messageFlotte, type Evenement, type Vehicule } from '../../../
 import { alertesBudget } from '../../../src/lib/budget.ts';
 import type { Saisie } from '../../../src/lib/calc.ts';
 import { stockBas, type ArticleStock, type MouvementStock } from '../../../src/lib/stock.ts';
+import { affectationDe, messagePersonne, messageResponsable, prochainJourOuvre, type Affectation } from '../../../src/lib/planning.ts';
 
 const rep = (corps: unknown, status = 200) => new Response(JSON.stringify(corps), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -28,7 +29,7 @@ Deno.serve(async (req) => {
   webpush.setVapidDetails(Deno.env.get('VAPID_CONTACT')!, Deno.env.get('VAPID_PUBLIC_KEY')!, Deno.env.get('VAPID_PRIVATE_KEY')!);
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
   const { data: abonnements } = await db.from('push_abonnements').select('endpoint, user_id, abonnement');
-  const { data: profils } = await db.from('profils').select('id, actif, role');
+  const { data: profils } = await db.from('profils').select('id, actif, role, nom, email');
   const actifs = new Set((profils ?? []).filter((p) => p.actif).map((p) => p.id));
   const role = new Map((profils ?? []).map((p) => [p.id, p.role]));
 
@@ -76,6 +77,25 @@ Deno.serve(async (req) => {
   const aHeures = new Set((heures ?? []).map((x) => x.created_by));
   const aRapport = new Set((rapports ?? []).map((x) => x.created_by));
 
+  // Planning du lendemain (prochain jour ouvré) : chacun reçoit son chantier, le responsable un résumé.
+  const demain = prochainJourOuvre(t.jour);
+  const { data: pl } = await db.from('planning').select('id, date, chantier_id, data').eq('supprime', false).eq('date', demain);
+  const affectations = (pl ?? []).map((r) => ({ personnes: [], vehicules: [], ...r.data, id: r.id, date: r.date, chantier_id: r.chantier_id }) as Affectation);
+  const { data: eqp } = await db.from('costructor_equipe').select('id, prenom, nom, email, role').eq('supprime', false);
+  const { data: chs } = await db.from('chantiers').select('id, nom');
+  const { data: vhs } = await db.from('flotte').select('id, data');
+  const nomCh = (id: string) => (chs ?? []).find((c) => c.id === id)?.nom ?? 'chantier';
+  const nomVeh = (id: string) => (vhs ?? []).find((v) => v.id === id)?.data?.nom ?? 'engin';
+  const profilDe = new Map((profils ?? []).map((p) => [p.id, p]));
+  const planningDe = (userId: string) => {
+    const pr = profilDe.get(userId);
+    const email = String(pr?.email ?? '').toLowerCase();
+    const cles = (eqp ?? []).filter((e) => email && String(e.email ?? '').toLowerCase() === email).map((e) => e.id);
+    return messagePersonne(affectationDe(affectations, demain, cles, pr?.nom), demain, nomCh, nomVeh);
+  };
+  const salariesEquipe = (eqp ?? []).filter((e) => !['accountant', 'owner'].includes(e.role)).map((e) => ({ cle: e.id, nom: `${e.prenom} ${e.nom}`.trim() }));
+  const ligneResponsable = messageResponsable(affectations, demain, salariesEquipe, nomVeh);
+
   let envoye = 0, retire = 0, ignore = 0;
   const apercu: { role: string; message: string }[] = [];
   for (const a of abonnements ?? []) {
@@ -92,9 +112,15 @@ Deno.serve(async (req) => {
       const extra = [...lignesAdmin, ...(flotte ? [flotte] : [])].join('\n');
       if (extra) message = message ? `${message}\n${extra}` : extra;
     }
+    // Un conducteur n'est concerné ni par les heures ni par les rapports : seulement par son planning.
+    if (role.get(a.user_id) === 'conducteur' && !b.test) message = null;
+    if (!b.test) {
+      const ligne = admin ? ligneResponsable : planningDe(a.user_id);
+      const perso = admin ? planningDe(a.user_id) : null;
+      const extra = [perso, ligne].filter(Boolean).join('\n');
+      if (extra) message = message ? `${message}\n${extra}` : extra;
+    }
     if (!message) { ignore++; continue; }
-    // Un conducteur n'est concerné que par la flotte, pas par les heures ni les rapports.
-    if (role.get(a.user_id) === 'conducteur' && !b.test) { ignore++; continue; }
     if (b.apercu) { apercu.push({ role: String(role.get(a.user_id)), message }); continue; }
     try {
       await webpush.sendNotification(a.abonnement, JSON.stringify({ title: 'Chantiers RBTP65', body: message, url: !admin || b.test ? './' : lignesAdmin.some((l) => l.includes('valider')) ? './validation' : lignesAdmin.length ? './recap' : flotte ? './flotte' : './' }), { TTL: 4 * 3600, urgency: 'normal' });
@@ -108,5 +134,5 @@ Deno.serve(async (req) => {
   // Alertes de budget marquées comme envoyées seulement si au moins un responsable a bien reçu la notification.
   if (!b.apercu && !b.test && nouvellesAlertes.length && envoye > 0)
     await db.from('alertes_envoyees').upsert(nouvellesAlertes.map((a) => ({ cle: a.cle, message: a.message })));
-  return rep({ jour: t.jour, envoye, retire, ignore, flotte, admin: lignesAdmin, ...(b.apercu ? { apercu } : {}) });
+  return rep({ jour: t.jour, envoye, retire, ignore, flotte, admin: lignesAdmin, planning: ligneResponsable, ...(b.apercu ? { apercu } : {}) });
 });

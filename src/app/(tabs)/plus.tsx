@@ -18,6 +18,7 @@ export default function Plus() {
     ['Compte', [{ icone: 'person-circle-outline', titre: 'Mon compte', sousTitre: 'Mot de passe, déconnexion', lien: '/reglages' }]],
   ] : [
     ['Chantier', [
+      { icone: 'calendar-outline', titre: 'Planning', sousTitre: 'Équipes et engins de la semaine', lien: '/planning' },
       { icone: 'people-outline', titre: "Heures de l'équipe", sousTitre: 'Toute l\'équipe en une fois', lien: '/equipe' },
       { icone: 'document-text-outline', titre: 'Rapports de chantier', sousTitre: 'Rapports journaliers et PDF', lien: '/rapports' },
       { icone: 'cart-outline', titre: 'Bons de commande', sousTitre: 'Commandes fournisseurs en PDF', lien: '/commandes' },
