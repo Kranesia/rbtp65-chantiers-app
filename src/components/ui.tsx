@@ -2,13 +2,14 @@
 // composants de base. Tous les écrans passent par ici : changer un style ici change toute l'application.
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import {
-  Animated, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput,
+  Animated, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput,
   useWindowDimensions, View, type KeyboardTypeOptions, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { pad, ymd, fmtDate } from '../lib/calc';
+import { useData } from '../lib/store';
 
 export type NomIcone = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -32,9 +33,12 @@ export const useLarge = () => useWindowDimensions().width >= 900;
 
 export function Ecran({ children, pied }: { children: React.ReactNode; pied?: React.ReactNode }) {
   const large = useLarge();
+  // Tirer vers le bas pour synchroniser (téléphone).
+  const { synchro, synchroniser, session } = useData();
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={{ padding: large ? 28 : 14, paddingBottom: pied ? 24 : 48 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: large ? 28 : 14, paddingBottom: pied ? 24 : 48 }} keyboardShouldPersistTaps="handled"
+        refreshControl={session && Platform.OS !== 'web' ? <RefreshControl refreshing={synchro} onRefresh={synchroniser} tintColor={C.acc} colors={[C.acc]} /> : undefined}>
         <View style={{ width: '100%', maxWidth: 1080, alignSelf: 'center', gap: large ? 18 : 14 }}>{children}</View>
       </ScrollView>
       {pied ? <BarreAction>{pied}</BarreAction> : null}
