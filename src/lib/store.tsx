@@ -382,7 +382,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     enFile({ table: 'flotte', id, row: versLigneVehicule({ ...v, supprime: true }) });
   }, [maj, enFile]);
 
-  const enregistrerEvenement = useCallback((x: Evenement) => {
+  const enregistrerEvenement = useCallback((brut: Evenement) => {
+    const x: Evenement = { ...brut, saisi_le: new Date().toISOString() };
     maj(e => ({ ...e, journalFlotte: { ...e.journalFlotte, [x.id]: x } }));
     enFile({ table: 'flotte_journal', id: x.id, row: versLigneEvenement(x) });
   }, [maj, enFile]);

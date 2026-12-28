@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { STYLE_ENTETE } from '../components/entete';
+import { AttendreFiche } from '../components/attente';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { nouvelId, useData, useSelection } from '../lib/store';
 import { fmtEuro, today, type Saisie } from '../lib/calc';
@@ -20,7 +21,7 @@ const s = (v: number | undefined) => (v == null ? '' : String(v).replace('.', ',
 const UMAT: Record<string, string> = { Forfait: 'forfait' };
 const ULOC: Record<string, string> = { j: 'jour', SEM: 'semaine', mois: 'mois', Forfait: 'forfait', h: 'heure' };
 
-export default function EcranCommande() {
+function FicheCommande() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { commandes, chantiers, catalogue, fournisseurs, profil, enregistrerCommande, supprimerCommande, enregistrerSaisie } = useData();
   const { cur } = useSelection();
@@ -211,5 +212,18 @@ export default function EcranCommande() {
         <Note>Créé {cmd.auteur ? `par ${cmd.auteur} ` : ''}le {dateFr(cmd.date)}.</Note>
       </Ecran>
     </>
+  );
+}
+
+// Attend les données avant d'ouvrir la fiche (lien direct ou application rechargée sur cet écran).
+export default function EcranCommande() {
+  const p = useLocalSearchParams<{ id?: string }>();
+  const { commandes } = useData();
+  const attendu = Boolean(p.id && p.id !== 'nouveau');
+  const trouve = commandes.some(c => c.id === p.id);
+  return (
+    <AttendreFiche attendu={attendu} trouve={trouve} titre="Bon de commande" retour={'/commandes'}>
+      <FicheCommande key={trouve ? 'pret' : 'attente'} />
+    </AttendreFiche>
   );
 }

@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Text } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { STYLE_ENTETE } from '../components/entete';
+import { AttendreFiche } from '../components/attente';
 import { nouvelId, useData, useSelection } from '../lib/store';
 import { fmtEuro, fmtNum, num, today } from '../lib/calc';
 import { EVENEMENTS, compteurActuel, unite, type Evenement, type TypeEvenement } from '../lib/flotte';
@@ -11,7 +12,7 @@ import { ChampPhotos } from '../components/photos';
 
 const str = (v: unknown) => (v == null ? '' : String(v));
 
-export default function EcranEvenement() {
+function FicheEvenement() {
   const p = useLocalSearchParams<{ id?: string; vehicule?: string; type?: string }>();
   const { flotte, journalFlotte, chantiers, profil, enregistrerEvenement, supprimerEvenement } = useData();
   const { cur } = useSelection();
@@ -92,5 +93,18 @@ export default function EcranEvenement() {
         )}
       </Ecran>
     </>
+  );
+}
+
+// Attend les données avant d'ouvrir la fiche (lien direct ou application rechargée sur cet écran).
+export default function EcranEvenement() {
+  const p = useLocalSearchParams<{ id?: string; vehicule?: string }>();
+  const { flotte, journalFlotte } = useData();
+  const attendu = Boolean((p.id && p.id !== 'nouveau') || p.vehicule);
+  const trouve = (!p.id || p.id === 'nouveau' || journalFlotte.some(e => e.id === p.id)) && (!p.vehicule || flotte.some(v => v.id === p.vehicule));
+  return (
+    <AttendreFiche attendu={attendu} trouve={trouve} titre="Carnet de bord" retour={'/flotte'}>
+      <FicheEvenement key={trouve ? 'pret' : 'attente'} />
+    </AttendreFiche>
   );
 }

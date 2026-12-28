@@ -65,17 +65,24 @@ export type Evenement = {
   photos?: string[];
   resolu?: boolean;   // pour les pannes
   auteur?: string;
+  saisi_le?: string;  // heure d'enregistrement sur le téléphone (départage deux relevés du même jour)
   updated_at?: string;
   supprime?: boolean;
 };
 
 export const unite = (v: Pick<Vehicule, 'compteur'>) => (v.compteur === 'h' ? 'h' : 'km');
 
-/** Compteur le plus récent : le plus grand relevé du carnet, sinon celui de la fiche. */
+/**
+ * Compteur actuel : le relevé le plus récent du carnet (par date, puis par heure d'enregistrement),
+ * sinon celui de la fiche. Le plus récent et non le plus grand : une erreur de saisie trop haute
+ * se corrige en saisissant le bon relevé.
+ */
 export function compteurActuel(v: Vehicule, journal: Evenement[]): number | null {
-  let max: number | null = v.compteurInitial != null ? num(v.compteurInitial) : null;
-  for (const e of journal) if (e.vehicule_id === v.id && e.compteur != null && (max == null || num(e.compteur) > max)) max = num(e.compteur);
-  return max;
+  const releves = journal
+    .filter(e => e.vehicule_id === v.id && !e.supprime && e.compteur != null && String(e.compteur) !== '')
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.saisi_le ?? b.updated_at ?? '').localeCompare(a.saisi_le ?? a.updated_at ?? ''));
+  if (releves.length) return num(releves[0].compteur);
+  return v.compteurInitial != null ? num(v.compteurInitial) : null;
 }
 
 const JOUR = 86400000;

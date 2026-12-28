@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { STYLE_ENTETE } from '../components/entete';
+import { AttendreFiche } from '../components/attente';
 import { nouvelId, useData } from '../lib/store';
 import { fmtDate, today, ymd } from '../lib/calc';
 import { personnesConnues, type Personne } from '../lib/equipe';
@@ -28,7 +29,7 @@ function CaseLigne({ coche, titre, detail, alerte, onPress }: { coche: boolean; 
   );
 }
 
-export default function EcranAffectation() {
+function FicheAffectation() {
   const p = useLocalSearchParams<{ id?: string; date?: string; chantier?: string }>();
   const { planning, chantiers, flotte, equipe, saisies, reglages, profil, enregistrerAffectation, supprimerAffectation } = useData();
   const toast = useToast();
@@ -148,5 +149,18 @@ export default function EcranAffectation() {
         </View>
       </Ecran>
     </>
+  );
+}
+
+// Attend les données avant d'ouvrir la fiche (lien direct ou application rechargée sur cet écran).
+export default function EcranAffectation() {
+  const p = useLocalSearchParams<{ id?: string }>();
+  const { planning } = useData();
+  const attendu = Boolean(p.id);
+  const trouve = planning.some(a => a.id === p.id);
+  return (
+    <AttendreFiche attendu={attendu} trouve={trouve} titre="Affectation" retour={'/planning'}>
+      <FicheAffectation key={trouve ? 'pret' : 'attente'} />
+    </AttendreFiche>
   );
 }

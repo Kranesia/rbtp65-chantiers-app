@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { STYLE_ENTETE } from '../components/entete';
+import { AttendreFiche } from '../components/attente';
 import { etatArticle, qteA } from '../lib/stock';
 import { nouvelId, useData } from '../lib/store';
 import { fmtDate, fmtEuro, fmtNum, num, today } from '../lib/calc';
@@ -14,18 +15,19 @@ import { Bouton, C, Carte, Case, Champ, ChampDate, Choix, Ecran, Info, Ligne, No
 
 const str = (v: unknown) => (v == null ? '' : String(v));
 
-export default function EcranVehicule() {
+function FicheVehicule() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { flotte, journalFlotte, chantiers, saisies, profil, enregistrerVehicule, supprimerVehicule, stockArticles, stockMouvements } = useData();
-  const chargement = stockArticles.map(x => ({ a: x, q: qteA(etatArticle(x, stockMouvements), `veh:${initial.id}`) })).filter(x => Math.abs(x.q) > 0.0005);
+  const { flotte, journalFlotte, chantiers, saisies, profil, enregistrerVehicule, supprimerVehicule, enregistrerEvenement, stockArticles, stockMouvements } = useData();
   const admin = profil?.role === 'admin';
   const existant = flotte.find(v => v.id === id);
   const initial = useMemo<Vehicule>(() => existant ?? {
     id: nouvelId(), nom: '', categorie: 'Utilitaire', compteur: 'km', echeances: {}, actif: true,
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [v, setV] = useState<Vehicule>(initial);
+  // Chargement (stock) du véhicule : calculé après `initial` (sinon la fiche plante dès qu'il y a des articles en stock).
+  const chargement = stockArticles.map(x => ({ a: x, q: qteA(etatArticle(x, stockMouvements), `veh:${initial.id}`) })).filter(x => Math.abs(x.q) > 0.0005);
   const [txt, setTxt] = useState<Record<string, string>>({
-    compteurInitial: str(initial.compteurInitial), coutJour: str(initial.coutJour), coutFixeAn: str(initial.coutFixeAn), annee: str(initial.annee), entretienCompteur: str(initial.entretienCompteur),
+    compteurInitial: str(existant ? compteurActuel(existant, journalFlotte) : initial.compteurInitial), coutJour: str(initial.coutJour), coutFixeAn: str(initial.coutFixeAn), annee: str(initial.annee), entretienCompteur: str(initial.entretienCompteur),
   });
   const [msg, setMsg] = useState<string>();
   const [confirmer, setConfirmer] = useState(false);
@@ -45,7 +47,13 @@ export default function EcranVehicule() {
   const enregistrer = () => {
     if (!v.nom.trim()) { setMsg('Donnez un nom au véhicule (ex. « Master benne », « Pelle 8 t »).'); return; }
     const n = (k: string) => (txt[k]?.trim() ? num(txt[k]) : undefined);
-    enregistrerVehicule({ ...v, nom: v.nom.trim(), compteurInitial: n('compteurInitial'), coutJour: n('coutJour'), coutFixeAn: n('coutFixeAn'), annee: n('annee'), entretienCompteur: n('entretienCompteur') });
+    // Fiche existante : un compteur corrigé devient un relevé daté du jour dans le carnet (historique gardé).
+    const saisi = n('compteurInitial');
+    const actuel = existant ? compteurActuel(existant, journalFlotte) : null;
+    enregistrerVehicule({ ...v, nom: v.nom.trim(), compteurInitial: existant ? v.compteurInitial : saisi, coutJour: n('coutJour'), coutFixeAn: n('coutFixeAn'), annee: n('annee'), entretienCompteur: n('entretienCompteur') });
+    if (existant && saisi != null && saisi !== actuel) {
+      enregistrerEvenement({ id: nouvelId(), vehicule_id: v.id, date: today(), type: 'releve', compteur: saisi, note: 'Compteur corrigé depuis la fiche', auteur: profil?.nom });
+    }
     setMsg('Fiche enregistrée.');
     if (!existant) router.back(); else setModif(false);
   };
@@ -71,7 +79,7 @@ export default function EcranVehicule() {
             ))}
             <Ligne>
               <Bouton type="principal" titre="Ajouter au carnet" onPress={() => router.push({ pathname: '/evenement', params: { id: 'nouveau', vehicule: v.id } })} />
-              {admin && !modif && <Bouton titre="Modifier la fiche" onPress={() => setModif(true)} />}
+              {admin && !modif && <Bouton titre="Modifier la fiche" onPress={() => { setTxt(t => ({ ...t, compteurInitial: str(compteur) })); setModif(true); }} />}
             </Ligne>
           </Carte>
         )}
@@ -197,3 +205,16 @@ export default function EcranVehicule() {
 }
 
 const st = { chiffre: { fontSize: 18, fontWeight: '700' as const, color: C.ink } };
+
+// Attend les données avant d'ouvrir la fiche (lien direct ou application rechargée sur cet écran).
+export default function EcranVehicule() {
+  const p = useLocalSearchParams<{ id?: string }>();
+  const { flotte } = useData();
+  const attendu = Boolean(p.id && p.id !== 'nouveau');
+  const trouve = flotte.some(v => v.id === p.id);
+  return (
+    <AttendreFiche attendu={attendu} trouve={trouve} titre="Véhicule" retour={'/flotte'}>
+      <FicheVehicule key={trouve ? 'pret' : 'attente'} />
+    </AttendreFiche>
+  );
+}

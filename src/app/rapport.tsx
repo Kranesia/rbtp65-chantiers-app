@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { STYLE_ENTETE } from '../components/entete';
+import { AttendreFiche } from '../components/attente';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { nouvelId, useData, useSelection } from '../lib/store';
 import { fmtNum, today } from '../lib/calc';
@@ -13,7 +14,7 @@ import { Bouton, C, Carte, Case, Champ, ChampDate, Choix, Ecran, Info, Note, Tit
 import { ChampPhotos } from '../components/photos';
 import { BoutonDictee } from '../components/dictee';
 
-export default function EcranRapport() {
+function FicheRapport() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { rapports, chantiers, saisies, profil, enregistrerRapport, supprimerRapport } = useData();
   const { cur } = useSelection();
@@ -130,5 +131,18 @@ export default function EcranRapport() {
         ) : null}
       </Ecran>
     </>
+  );
+}
+
+// Attend les données avant d'ouvrir la fiche (lien direct ou application rechargée sur cet écran).
+export default function EcranRapport() {
+  const p = useLocalSearchParams<{ id?: string }>();
+  const { rapports } = useData();
+  const attendu = Boolean(p.id);
+  const trouve = rapports.some(r => r.id === p.id);
+  return (
+    <AttendreFiche attendu={attendu} trouve={trouve} titre="Rapport" retour={'/rapports'}>
+      <FicheRapport key={trouve ? 'pret' : 'attente'} />
+    </AttendreFiche>
   );
 }

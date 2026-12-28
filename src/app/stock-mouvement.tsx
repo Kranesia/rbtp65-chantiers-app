@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { STYLE_ENTETE } from '../components/entete';
+import { AttendreFiche } from '../components/attente';
 import { nouvelId, useData, useSelection } from '../lib/store';
 import { fmtDate, fmtEuro, fmtNum, num, today } from '../lib/calc';
 import { totalHT } from '../lib/commande';
@@ -12,7 +13,7 @@ import { Bouton, C, Carte, Champ, ChampDate, Choix, Ecran, F, Info, Note, Segmen
 
 const str = (v: unknown) => (v == null ? '' : String(v).replace('.', ','));
 
-export default function EcranMouvement() {
+function FicheMouvement() {
   const p = useLocalSearchParams<{ id?: string; type?: string; article?: string; commande?: string }>();
   const { stockArticles, stockMouvements, chantiers, commandes, profil, flotte, enregistrerMouvement, supprimerMouvement, enregistrerArticle, enregistrerCommande } = useData();
   const [scan, setScan] = useState(false);
@@ -148,5 +149,18 @@ export default function EcranMouvement() {
         </Carte>
       </Ecran>
     </>
+  );
+}
+
+// Attend les données avant d'ouvrir la fiche (lien direct ou application rechargée sur cet écran).
+export default function EcranMouvement() {
+  const p = useLocalSearchParams<{ id?: string; article?: string }>();
+  const { stockMouvements, stockArticles } = useData();
+  const attendu = Boolean(p.id || p.article);
+  const trouve = (!p.id || stockMouvements.some(m => m.id === p.id)) && (!p.article || stockArticles.some(a => a.id === p.article));
+  return (
+    <AttendreFiche attendu={attendu} trouve={trouve} titre="Mouvement de stock" retour={'/stock'}>
+      <FicheMouvement key={trouve ? 'pret' : 'attente'} />
+    </AttendreFiche>
   );
 }

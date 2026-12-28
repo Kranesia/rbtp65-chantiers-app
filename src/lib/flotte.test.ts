@@ -6,10 +6,20 @@ const pelle: Vehicule = { id: 'v2', nom: 'Pelle 8 t', categorie: 'Engin', compte
 const ev = (o: Partial<Evenement>): Evenement => ({ id: Math.random().toString(), vehicule_id: 'v1', date: '2026-12-01', type: 'plein', ...o });
 
 describe('flotte', () => {
-  it('prend le plus grand compteur du carnet', () => {
-    const j = [ev({ compteur: 81000 }), ev({ compteur: 89500, type: 'releve' }), ev({ vehicule_id: 'v2', compteur: 99999 })];
+  it('prend le relevé le plus récent du carnet', () => {
+    const j = [ev({ compteur: 81000, date: '2026-12-01' }), ev({ compteur: 89500, type: 'releve', date: '2026-12-10' }), ev({ vehicule_id: 'v2', compteur: 99999 })];
     expect(compteurActuel(master, j)).toBe(89500);
     expect(compteurActuel(pelle, [])).toBeNull();
+    expect(compteurActuel({ ...pelle, compteurInitial: 3120 }, [])).toBe(3120);
+  });
+
+  it("corrige une erreur de saisie trop haute avec le relevé suivant", () => {
+    const p = { ...pelle, compteurInitial: 3120 };
+    const j = [ev({ vehicule_id: 'v2', type: 'releve', compteur: 31680, date: '2026-12-20', updated_at: '2026-12-20T10:00' }),
+      ev({ vehicule_id: 'v2', type: 'releve', compteur: 3168, date: '2026-12-20', updated_at: '2026-12-20T11:00' })];
+    expect(compteurActuel(p, j)).toBe(3168);
+    expect(compteurActuel(p, [...j, ev({ vehicule_id: 'v2', type: 'releve', compteur: 3175, date: '2026-12-28' })])).toBe(3175);
+    expect(compteurActuel(p, [ev({ vehicule_id: 'v2', type: 'releve', compteur: 9999, supprime: true })])).toBe(3120);
   });
 
   it('signale échéances dépassées, proches, révision et pannes', () => {
@@ -68,5 +78,12 @@ describe('flotte', () => {
     const j = [ev({ vehicule_id: 'v2', litres: 100, montant: 150, date: '2026-12-05' }), ev({ vehicule_id: 'v2', type: 'reparation', montant: 400, date: '2026-12-12' })];
     const r = rentabilite(p, j, [loc({}), loc({ duree: 1, lunite: '½ journée' }), loc({ vehicule: 'autre' })], '2026-12-01', '2026-12-10');
     expect(r).toEqual({ jours: 2.5, recettes: 540, carburant: 150, entretien: 0, fixe: 100, depenses: 250, resultat: 290, coutReelJour: 100, utilisation: 0.35 });
+  });
+
+  it('départage deux relevés du même jour par l\'heure de saisie sur le téléphone', () => {
+    const p = { ...pelle };
+    const j = [ev({ vehicule_id: 'v2', type: 'releve', compteur: 31680, date: '2026-12-28', saisi_le: '2026-12-28T08:00:00Z' }),
+      ev({ vehicule_id: 'v2', type: 'releve', compteur: 3200, date: '2026-12-28', saisi_le: '2026-12-28T08:05:00Z' })];
+    expect(compteurActuel(p, j)).toBe(3200);
   });
 });
