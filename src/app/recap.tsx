@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { aValider } from '../lib/validation';
 import { useData, useSelection } from '../lib/store';
 import { cout, fmtEuro, fmtNum, num, ymd, type Saisie } from '../lib/calc';
-import { Bouton, C, Carte, Ecran, Ligne, Note, Segments, Titre } from '../components/ui';
+import { Bouton, C, Carte, Ecran, Ligne, Note, Segments, Titre, Actions } from '../components/ui';
 import { router } from 'expo-router';
 import { EnTete } from '../components/commun';
 import { BudgetChantier } from '../components/budget';
@@ -65,10 +65,12 @@ export default function Recap() {
   return (
     <Ecran>
       <EnTete />
-      <Bouton titre="Relevé d'heures intérimaires (par semaine)" onPress={() => router.push('/releve')} />
-      {profil?.role === 'admin' ? <Bouton type={nbAValider ? 'principal' : 'normal'} titre={nbAValider ? `Heures à valider (${nbAValider})` : 'Validation des heures'} onPress={() => router.push('/validation')} /> : null}
-      {profil?.role === 'admin' ? <Bouton titre="Récap mensuel pour la paie" onPress={() => router.push('/paie')} /> : null}
-      {profil?.role === 'admin' ? <Bouton titre="Contrôle des factures fournisseurs" onPress={() => router.push('/factures')} /> : null}
+      <Actions actions={[
+        { titre: nbAValider ? `Heures à valider (${nbAValider})` : 'Validation des heures', icone: 'checkmark-done-outline', principal: nbAValider > 0, masque: profil?.role !== 'admin', onPress: () => router.push('/validation') },
+        { titre: 'Relevé intérimaires', icone: 'people-outline', detail: 'Par semaine, signé', onPress: () => router.push('/releve') },
+        { titre: 'Récap paie', icone: 'wallet-outline', detail: 'Mensuel, PDF et Excel', masque: profil?.role !== 'admin', onPress: () => router.push('/paie') },
+        { titre: 'Factures fournisseurs', icone: 'receipt-outline', detail: 'Contrôle des prix', masque: profil?.role !== 'admin', onPress: () => router.push('/factures') },
+      ]} />
       {cur ? <BudgetChantier chantierId={cur} /> : null}
       <Segments value={p} onChange={setP} options={[{ value: 'all', label: 'Tout' }, { value: 'week', label: 'Semaine' }, { value: 'month', label: 'Mois' }, { value: 'last', label: 'M-1' }]} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 1, backgroundColor: C.line, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: C.line }}>

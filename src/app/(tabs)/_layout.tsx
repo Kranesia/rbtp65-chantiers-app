@@ -8,8 +8,12 @@ import { aValider } from '../../lib/validation';
 import { C, F, useLarge, type NomIcone } from '../../components/ui';
 import { STYLE_ENTETE } from '../../components/entete';
 
-const icone = (actif: NomIcone, inactif: NomIcone) => ({ color, size, focused }: { color: unknown; size: number; focused: boolean }) =>
-  <Ionicons name={focused ? actif : inactif} color={typeof color === 'string' ? color : undefined} size={size} />;
+// Onglet actif : icône pleine sur une pastille orange pâle (style des applications récentes).
+const icone = (actif: NomIcone, inactif: NomIcone) => ({ color, size, focused }: { color: unknown; size: number; focused: boolean }) => (
+  <View style={{ width: 54, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? C.accDoux : 'transparent' }}>
+    <Ionicons name={focused ? actif : inactif} color={typeof color === 'string' ? color : undefined} size={Math.min(size, 23)} />
+  </View>
+);
 
 // 5 onglets (Accueil, Saisir, Chantiers, Flotte, Plus). Sur ordinateur : menu latéral.
 // Conducteur : Flotte et Plus seulement.
@@ -31,12 +35,12 @@ export default function Onglets() {
       tabBarVariant: large ? 'material' : 'uikit',
       tabBarStyle: large
         ? { backgroundColor: C.nuit, borderRightColor: '#3a3a3a', width: 230, minWidth: 230, maxWidth: 230, paddingTop: 16 }
-        : { backgroundColor: '#ffffff', borderTopColor: C.line, height: (bas ? 58 : 64) + bas, paddingTop: 6, paddingBottom: bas ? bas - 4 : 10 },
-      tabBarActiveTintColor: C.acc,
+        : { backgroundColor: '#ffffff', borderTopColor: C.line, height: (bas ? 60 : 66) + bas, paddingTop: 6, paddingBottom: bas ? bas - 4 : 10 },
+      tabBarActiveTintColor: C.accFonce,
       tabBarInactiveTintColor: large ? '#b8b2aa' : '#8b857d',
       tabBarLabelStyle: large ? { fontFamily: F.sb, fontSize: 14 } : { fontFamily: F.sb, fontSize: 11, lineHeight: 14, height: 15, marginTop: 2, flexShrink: 0 },
       // L'icône ne doit pas prendre toute la hauteur (sinon le libellé est écrasé).
-      tabBarIconStyle: large ? undefined : { flexGrow: 0, flexShrink: 0, height: 28 },
+      tabBarIconStyle: large ? undefined : { flexGrow: 0, flexShrink: 0, height: 30, width: 54 },
       tabBarItemStyle: large ? { borderRadius: 10, marginHorizontal: 8, marginVertical: 2, justifyContent: 'flex-start' } : { paddingVertical: 2, justifyContent: 'center' },
       tabBarActiveBackgroundColor: large ? 'rgba(240,135,0,0.14)' : undefined,
     }}>

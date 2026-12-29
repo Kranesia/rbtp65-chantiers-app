@@ -10,7 +10,7 @@ import { CATEGORIES_STOCK, LIBELLES_MOUVEMENT, articlePourCode, emplacements, et
 import { genererEtiquettes, nomFichierEtiquettes } from '../lib/etiquettes-pdf';
 import { partagerPdf } from '../lib/partage';
 import { Scanner } from '../components/scanner';
-import { Badge, Bouton, C, Carte, Choix, Ecran, EtatVide, F, SectionTitre, Segments, Tuile, s, useToast } from '../components/ui';
+import { Badge, Bouton, C, Carte, Choix, Ecran, EtatVide, F, SectionTitre, Segments, Tuile, s, useToast, Actions } from '../components/ui';
 
 export default function EcranStock() {
   const { stockArticles, stockMouvements, chantiers, profil, flotte } = useData();
@@ -55,14 +55,14 @@ export default function EcranStock() {
             detail={bas[0] ? `${bas[0].article.nom} : ${fmtNum(bas[0].etat.qte)} ${bas[0].article.unite}` : 'au-dessus des seuils'} />
         </View>
 
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-          <Bouton type="principal" icone="arrow-forward-circle-outline" titre="Sortie vers un chantier" onPress={() => aller('sortie')} />
-          <Bouton icone="arrow-down-circle-outline" titre="Entrée" onPress={() => aller('entree')} />
-          <Bouton icone="return-down-back-outline" titre="Retour de chantier" onPress={() => aller('retour')} />
-          <Bouton icone="swap-horizontal-outline" titre="Transfert dépôt ↔ camion" onPress={() => aller('transfert')} />
-          <Bouton icone="clipboard-outline" titre="Inventaire" onPress={() => router.push('/inventaire')} />
-          <Bouton icone="scan-outline" titre="Scanner" onPress={() => setScan(true)} />
-        </View>
+        <Actions actions={[
+          { titre: 'Sortie vers un chantier', icone: 'arrow-forward-circle-outline', principal: true, onPress: () => aller('sortie') },
+          { titre: 'Scanner', icone: 'scan-outline', onPress: () => setScan(true) },
+          { titre: 'Entrée', icone: 'arrow-down-circle-outline', detail: 'Livraison au dépôt', onPress: () => aller('entree') },
+          { titre: 'Retour de chantier', icone: 'return-down-back-outline', onPress: () => aller('retour') },
+          { titre: 'Transfert', icone: 'swap-horizontal-outline', detail: 'Dépôt ↔ camion', onPress: () => aller('transfert') },
+          { titre: 'Inventaire', icone: 'clipboard-outline', detail: 'Comptage et seuils', onPress: () => router.push('/inventaire') },
+        ]} />
         <Scanner visible={scan} onCode={lireCode} onClose={() => setScan(false)} />
 
         {bas.length > 0 && (

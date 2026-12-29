@@ -15,8 +15,8 @@ export type NomIcone = React.ComponentProps<typeof Ionicons>['name'];
 
 export const C = {
   // Anthracite et orange du logo. L'orange signale l'action principale ; vert et rouge sont réservés aux statuts.
-  bg: '#f3f2f0', ink: '#24272b', mute: '#6b6660', faible: '#9a948c', panel: '#ffffff', line: '#e5e1db',
-  acc: '#f08700', accFonce: '#c46e00', accTxt: '#1d1d1d', accDoux: '#fff4e6', soft: '#f6f4f1', brun: '#6b5d4f',
+  bg: '#f4f4f2', ink: '#1f2226', mute: '#6b6761', faible: '#a19b93', panel: '#ffffff', line: '#ebe8e3',
+  acc: '#f08700', accFonce: '#c46e00', accTxt: '#1d1d1d', accDoux: '#fff3e3', soft: '#f3f1ee', champ: '#f5f4f1', gris: '#eeece8', brun: '#6b5d4f',
   err: '#c8371e', errDoux: '#fdecea', ok: '#2e7d32', okDoux: '#e8f4ea', info: '#2f5f8a', infoDoux: '#eaf1f8', nuit: '#2b2b2b',
 };
 export const F = {
@@ -24,8 +24,8 @@ export const F = {
   titre: 'Archivo_700Bold', titreSb: 'Archivo_600SemiBold', chiffre: 'Archivo_800ExtraBold',
 };
 const OMBRE: ViewStyle = Platform.select({
-  web: { boxShadow: '0 1px 2px rgba(20,20,20,0.05), 0 2px 8px rgba(20,20,20,0.04)' } as ViewStyle,
-  default: { shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  web: { boxShadow: '0 1px 2px rgba(20,20,20,0.04), 0 6px 20px rgba(20,20,20,0.05)' } as ViewStyle,
+  default: { shadowColor: '#1a1a1a', shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
 }) as ViewStyle;
 
 /** Largeur d'écran « bureau » (ordinateur, tablette en paysage). */
@@ -90,7 +90,7 @@ export const TONS: Record<Ton, { fond: string; texte: string; bord: string }> = 
 export function Badge({ texte, ton = 'neutre', icone }: { texte: string; ton?: Ton; icone?: NomIcone }) {
   const t = TONS[ton];
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: t.fond, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, alignSelf: 'flex-start' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: t.fond, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, alignSelf: 'flex-start' }}>
       {icone ? <Ionicons name={icone} size={12} color={t.texte} /> : null}
       <Text style={{ fontFamily: F.sb, fontSize: 12, color: t.texte }}>{texte}</Text>
     </View>
@@ -106,12 +106,12 @@ export function Tuile({ titre, valeur, detail, ton = 'neutre', icone, onPress, s
     <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}
       style={({ pressed }) => [s.carte, { padding: 14, gap: 6, flexGrow: 1, flexBasis: 150, minWidth: 150, opacity: pressed ? 0.75 : 1 }, style]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        {icone ? <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: t.fond, alignItems: 'center', justifyContent: 'center' }}>
+        {icone ? <View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: ton === 'neutre' ? C.gris : t.fond, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name={icone} size={16} color={ton === 'neutre' ? C.ink : t.texte} />
         </View> : null}
         <Text style={{ fontFamily: F.m, fontSize: 13, color: C.mute, flexShrink: 1 }} numberOfLines={2}>{titre}</Text>
       </View>
-      <Text style={{ fontFamily: F.chiffre, fontSize: 26, color: ton === 'danger' ? C.err : ton === 'ok' ? C.ok : C.ink }} numberOfLines={1} adjustsFontSizeToFit>{valeur}</Text>
+      <Text style={{ fontFamily: F.chiffre, fontSize: 28, letterSpacing: -0.5, color: ton === 'danger' ? C.err : ton === 'ok' ? C.ok : C.ink }} numberOfLines={1} adjustsFontSizeToFit>{valeur}</Text>
       {detail ? <Text style={{ fontFamily: F.r, fontSize: 13, color: C.mute }} numberOfLines={2}>{detail}</Text> : null}
     </Pressable>
   );
@@ -125,7 +125,7 @@ export function LigneListe({ icone, titre, sousTitre, droite, onPress, ton = 'ne
   return (
     <Pressable onPress={onPress} disabled={!onPress}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: derniere ? 0 : 1, borderBottomColor: C.line, opacity: pressed ? 0.6 : 1 })}>
-      {icone ? <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: t.fond, alignItems: 'center', justifyContent: 'center' }}>
+      {icone ? <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: ton === 'neutre' ? C.gris : t.fond, alignItems: 'center', justifyContent: 'center' }}>
         <Ionicons name={icone} size={19} color={ton === 'neutre' ? C.ink : t.texte} />
       </View> : null}
       <View style={{ flex: 1, gap: 2 }}>
@@ -163,6 +163,36 @@ export function Jauge({ part, ton }: { part: number; ton?: Ton }) {
   );
 }
 
+export type Action = { titre: string; icone: NomIcone; onPress: () => void; ton?: Ton; principal?: boolean; detail?: string; masque?: boolean };
+
+/** Grille d'actions à icônes (remplace les rangées de boutons) : 2 par ligne au téléphone, 4 sur ordinateur. */
+export function Actions({ actions }: { actions: Action[] }) {
+  const large = useLarge();
+  const liste = actions.filter(a => !a.masque);
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+      {liste.map(a => {
+        const t = TONS[a.ton ?? 'neutre'];
+        const fondIcone = a.principal ? 'rgba(0,0,0,0.12)' : a.ton ? t.fond : C.gris;
+        const couleurIcone = a.principal ? C.accTxt : a.ton ? t.texte : C.ink;
+        return (
+          <Pressable key={a.titre} onPress={a.onPress} accessibilityRole="button" accessibilityLabel={a.titre}
+            style={({ pressed }) => [s.carte, { padding: 14, gap: 10, flexBasis: large ? '23%' : liste.length === 3 ? '30%' : '46%', flexGrow: 1, minHeight: 96, justifyContent: 'space-between' },
+              a.principal && { backgroundColor: C.acc }, pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] }]}>
+            <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: fondIcone, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name={a.icone} size={21} color={couleurIcone} />
+            </View>
+            <View style={{ gap: 2 }}>
+              <Text style={{ fontFamily: F.sb, fontSize: 15, color: a.principal ? C.accTxt : C.ink }} numberOfLines={2}>{a.titre}</Text>
+              {a.detail ? <Text style={{ fontFamily: F.r, fontSize: 12.5, color: a.principal ? 'rgba(0,0,0,0.6)' : C.mute }} numberOfLines={1}>{a.detail}</Text> : null}
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function Bouton({ titre, onPress, type = 'normal', disabled, petit, icone }: {
   titre: string; onPress: () => void; type?: 'principal' | 'normal' | 'danger' | 'discret'; disabled?: boolean; petit?: boolean; icone?: NomIcone;
 }) {
@@ -175,7 +205,7 @@ export function Bouton({ titre, onPress, type = 'normal', disabled, petit, icone
       style={({ pressed }) => [
         s.bouton, petit && s.boutonPetit,
         type === 'principal' && { backgroundColor: C.acc, borderColor: C.acc },
-        type === 'danger' && { borderColor: '#f0c3bb', backgroundColor: C.panel },
+        type === 'danger' && { backgroundColor: C.errDoux },
         type === 'discret' && { borderColor: 'transparent', backgroundColor: 'transparent', paddingHorizontal: 6 },
         pressed && { opacity: 0.75, transform: [{ scale: 0.99 }] }, disabled && { opacity: 0.5 },
       ]}>
@@ -398,25 +428,25 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 }
 
 export const s = StyleSheet.create({
-  carte: { backgroundColor: C.panel, borderRadius: 14, borderWidth: 1, borderColor: C.line, padding: 16, gap: 12, ...OMBRE },
-  titre: { fontFamily: F.titre, fontSize: 19, color: C.ink, letterSpacing: -0.2 },
-  section: { fontFamily: F.sb, fontSize: 12.5, color: C.mute, textTransform: 'uppercase', letterSpacing: 0.6 },
+  carte: { backgroundColor: C.panel, borderRadius: 18, padding: 18, gap: 12, ...OMBRE },
+  titre: { fontFamily: F.titre, fontSize: 20, color: C.ink, letterSpacing: -0.4 },
+  section: { fontFamily: F.titre, fontSize: 17, color: C.ink, letterSpacing: -0.3 },
   note: { fontFamily: F.r, fontSize: 14, color: C.mute, lineHeight: 20 },
-  info: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 4 },
+  info: { borderWidth: 0, borderRadius: 14, padding: 14, gap: 4 },
   label: { fontFamily: F.m, fontSize: 13.5, color: C.mute, marginBottom: 6 },
-  input: { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, fontFamily: F.r, color: C.ink, backgroundColor: C.panel },
-  inputFocus: { borderColor: C.acc, ...(Platform.OS === 'web' ? ({ boxShadow: '0 0 0 3px rgba(240,135,0,0.15)', outlineStyle: 'none' } as object) : {}) },
-  bouton: { minHeight: 48, paddingHorizontal: 18, borderRadius: 10, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel, alignItems: 'center', justifyContent: 'center' },
-  boutonPetit: { minHeight: 38, paddingHorizontal: 12, borderRadius: 9 },
+  input: { minHeight: 50, borderWidth: 1.5, borderColor: 'transparent', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16, fontFamily: F.r, color: C.ink, backgroundColor: C.champ },
+  inputFocus: { borderColor: C.acc, backgroundColor: C.panel, ...(Platform.OS === 'web' ? ({ boxShadow: '0 0 0 3px rgba(240,135,0,0.15)', outlineStyle: 'none' } as object) : {}) },
+  bouton: { minHeight: 50, paddingHorizontal: 20, borderRadius: 14, borderWidth: 0, backgroundColor: C.gris, alignItems: 'center', justifyContent: 'center' },
+  boutonPetit: { minHeight: 38, paddingHorizontal: 14, borderRadius: 11 },
   boutonTxt: { fontFamily: F.sb, fontSize: 15.5, color: C.ink },
-  segments: { flexDirection: 'row', backgroundColor: '#ebe8e3', borderRadius: 11, padding: 3, gap: 3 },
-  segment: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 8, paddingHorizontal: 6 },
+  segments: { flexDirection: 'row', backgroundColor: C.gris, borderRadius: 13, padding: 3, gap: 3 },
+  segment: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 10, paddingHorizontal: 6 },
   segmentActif: { backgroundColor: C.panel, ...OMBRE },
   segmentTxt: { fontFamily: F.sb, fontSize: 15, color: C.mute, textAlign: 'center' },
   case: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46, minWidth: 150, flexGrow: 1, flexShrink: 1 },
-  suggestions: { borderWidth: 1, borderColor: C.line, borderRadius: 10, backgroundColor: C.panel, marginTop: 4, overflow: 'hidden', ...OMBRE },
+  suggestions: { borderWidth: 0, borderColor: C.line, borderRadius: 14, backgroundColor: C.panel, marginTop: 4, overflow: 'hidden', ...OMBRE },
   suggestion: { paddingVertical: 12, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: C.soft },
-  groupe: { fontFamily: F.sb, fontSize: 12.5, color: C.mute, marginTop: 16, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.6 },
-  option: { backgroundColor: C.panel, borderRadius: 10, borderWidth: 1, borderColor: C.line, padding: 14, marginBottom: 8, gap: 2 },
+  groupe: { fontFamily: F.titreSb, fontSize: 15, color: C.mute, marginTop: 16, marginBottom: 8 },
+  option: { backgroundColor: C.panel, borderRadius: 14, borderWidth: 0, borderColor: C.line, padding: 15, marginBottom: 8, gap: 2 },
   tag: { fontFamily: F.b, fontSize: 11.5, color: '#fff', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden', alignSelf: 'flex-start', letterSpacing: 0.3 },
 });

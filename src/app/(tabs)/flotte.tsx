@@ -7,7 +7,8 @@ import { fmtDate, fmtEuro, fmtNum, today } from '../../lib/calc';
 import { CATEGORIES, alertes, compteurActuel, couts, prochaineEcheance, rentabilite, unite } from '../../lib/flotte';
 import { genererPdfFlotte, libelleMoisFlotte, nomFichierFlotte } from '../../lib/flotte-pdf';
 import { partagerPdf } from '../../lib/partage';
-import { Bouton, C, Carte, Ecran, Ligne, Note, Titre, s } from '../../components/ui';
+import { Bouton, C, Carte, Ecran, Ligne, Note, Titre, s, Actions } from '../../components/ui';
+import { StatutSynchro } from '../../components/commun';
 
 const moisPrecedent = (auj: string) => { const d = new Date(auj.slice(0, 7) + '-01T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7); };
 
@@ -26,15 +27,13 @@ export default function Flotte() {
 
   return (
     <Ecran>
-      <Pressable onPress={synchroniser}>
-        <Text style={[s.note, !enLigne && { color: C.err }]}>{!enLigne ? `Hors ligne · ${enAttente} en attente d'envoi` : enAttente ? `${enAttente} modification(s) en attente d'envoi` : 'À jour'}</Text>
-      </Pressable>
+      <StatutSynchro />
 
-      <Ligne>
-        <Bouton type="principal" titre="Faire le plein" onPress={() => action('plein')} />
-        <Bouton titre="Relevé compteur" onPress={() => action('releve')} />
-        <Bouton titre="Signaler une panne" type="danger" onPress={() => action('panne')} />
-      </Ligne>
+      <Actions actions={[
+        { titre: 'Faire le plein', icone: 'water-outline', principal: true, onPress: () => action('plein') },
+        { titre: 'Relevé compteur', icone: 'speedometer-outline', onPress: () => action('releve') },
+        { titre: 'Signaler une panne', icone: 'warning-outline', ton: 'danger', onPress: () => action('panne') },
+      ]} />
 
       {liste.length > 0 && (
         <Carte>

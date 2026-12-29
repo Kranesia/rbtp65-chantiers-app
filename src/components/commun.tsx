@@ -4,14 +4,14 @@ import { router } from 'expo-router';
 import { Agrandir, Vignette } from './photos';
 import { useData, useSelection } from '../lib/store';
 import { cout, fmtDate, fmtEuro, fmtNum, zoneLabel, type Saisie } from '../lib/calc';
-import { Bouton, C, Choix, Ligne, Note, s } from './ui';
+import { Bouton, C, Choix, F, Ligne, Note, s } from './ui';
 
 export const TYPES = { mat: 'Matériaux', mo: 'Heures', loc: 'Location' } as const;
 const COULEUR = { mat: C.brun, mo: C.ink, loc: C.acc } as const;
 
 /** Choix du chantier courant + état de la synchronisation, en tête des écrans. */
 export function EnTete({ tous = true }: { tous?: boolean }) {
-  const { chantiers, enLigne, enAttente, synchro, erreur, synchroniser } = useData();
+  const { chantiers } = useData();
   const { cur, setCur } = useSelection();
   const options = [
     ...(tous ? [{ value: '', label: 'Tous les chantiers' }] : []),
@@ -20,16 +20,25 @@ export function EnTete({ tous = true }: { tous?: boolean }) {
   return (
     <View style={{ gap: 8 }}>
       <Choix label="Chantier" value={cur} options={options} onChange={setCur} recherche placeholder="Choisir un chantier" />
-      <Pressable onPress={synchroniser}>
-        <Text style={[s.note, (!enLigne || erreur) && { color: C.err }]}>
-          {!enLigne ? `Hors ligne · ${enAttente} saisie${enAttente > 1 ? 's' : ''} en attente d'envoi`
-            : erreur ? `Synchronisation en échec : ${erreur} (toucher pour réessayer)`
-              : synchro ? 'Synchronisation…'
-                : enAttente ? `${enAttente} modification${enAttente > 1 ? 's' : ''} en attente d'envoi`
-                  : 'À jour'}
-        </Text>
-      </Pressable>
+      <StatutSynchro />
     </View>
+  );
+}
+
+/** Pastille d'état de la synchronisation (point coloré + texte court), touchable pour synchroniser. */
+export function StatutSynchro() {
+  const { enLigne, enAttente, synchro, erreur, synchroniser } = useData();
+  const [couleur, texte] = !enLigne ? [C.err, `Hors ligne · ${enAttente} en attente d'envoi`]
+    : erreur ? [C.err, `Synchronisation en échec · toucher pour réessayer`]
+      : synchro ? [C.acc, 'Synchronisation…']
+        : enAttente ? [C.acc, `${enAttente} modification${enAttente > 1 ? 's' : ''} en attente d'envoi`]
+          : [C.ok, 'À jour'];
+  return (
+    <Pressable onPress={synchroniser} accessibilityRole="button" accessibilityLabel={`Synchronisation : ${texte}`}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', backgroundColor: C.panel, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5, opacity: pressed ? 0.7 : 1 })}>
+      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: couleur }} />
+      <Text style={{ fontFamily: F.m, fontSize: 12.5, color: erreur || !enLigne ? C.err : C.mute }} numberOfLines={1}>{texte}</Text>
+    </Pressable>
   );
 }
 
