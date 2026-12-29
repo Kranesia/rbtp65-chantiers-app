@@ -96,7 +96,7 @@ export default function Accueil() {
 
   // Sous la mire : rendez-vous et engins du planning, livraisons déjà saisies.
   const engins = (prevu?.vehicules ?? []).map(v => d.flotte.find(x => x.id === v)?.nom).filter(Boolean).join(', ');
-  const livraisons = chantier ? saisies.filter(x => x.type === 'mat' && !x.supprime && x.chantier_id === chantier.id && x.date === auj).length : 0;
+  const livraisons = chantier ? saisies.filter(x => x.type === 'mat' && !x.stock_mouvement && !x.supprime && x.chantier_id === chantier.id && x.date === auj).length : 0;
   const infosJour = [prevu?.debut && `Rendez-vous à ${prevu.debut}.`, engins && `Engins prévus : ${engins}.`, livraisons && `${livraisons} livraison${livraisons > 1 ? 's' : ''} saisie${livraisons > 1 ? 's' : ''}.`].filter(Boolean).join(' ');
 
   const alertesDuJour = !stats ? [] : ([

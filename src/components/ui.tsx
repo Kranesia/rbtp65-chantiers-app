@@ -321,7 +321,7 @@ export function Choix({ label, value, options, onChange, placeholder = 'Choisir�
             {recherche && (
               <View style={[s.input, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
                 <Ionicons name="search" size={18} color={C.faible} />
-                <TextInput style={{ flex: 1, fontFamily: F.r, fontSize: 16, color: C.ink, padding: 0 }} value={q} onChangeText={setQ} placeholder="Rechercher…" placeholderTextColor={C.faible} autoFocus />
+                <TextInput style={{ flex: 1, fontFamily: F.r, fontSize: 16, color: C.ink, padding: 0, ...({ outlineStyle: 'none' } as object) }} value={q} onChangeText={setQ} placeholder="Rechercher…" placeholderTextColor={C.faible} autoFocus />
               </View>
             )}
           </View>

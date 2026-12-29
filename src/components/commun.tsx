@@ -28,7 +28,7 @@ export function EnTete({ tous = true }: { tous?: boolean }) {
 /** Pastille d'état de la synchronisation (point coloré + texte court), touchable pour synchroniser. */
 export function StatutSynchro({ sombre }: { sombre?: boolean }) {
   const { enLigne, enAttente, synchro, erreur, synchroniser } = useData();
-  const [couleur, texte] = !enLigne ? [C.err, `Hors ligne · ${enAttente} en attente d'envoi`]
+  const [couleur, texte] = !enLigne ? [C.err, enAttente ? `Hors ligne, ${enAttente} en attente` : 'Hors ligne']
     : erreur ? [C.err, `Synchronisation en échec · toucher pour réessayer`]
       : synchro ? [C.acc, 'Synchronisation…']
         : enAttente ? [C.acc, `${enAttente} modification${enAttente > 1 ? 's' : ''} en attente d'envoi`]
