@@ -5,8 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ecouterErreursGlobales, signalerErreur } from '../lib/erreurs';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
-import { Archivo_600SemiBold, Archivo_700Bold, Archivo_800ExtraBold } from '@expo-google-fonts/archivo';
+import { useFonts, Archivo_400Regular, Archivo_500Medium, Archivo_600SemiBold, Archivo_700Bold, Archivo_800ExtraBold } from '@expo-google-fonts/archivo';
 import { DataProvider, SelectionProvider } from '../lib/store';
 import { Bouton, C, ToastProvider } from '../components/ui';
 import { STYLE_ENTETE } from '../components/entete';
@@ -39,7 +38,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 
 export default function Racine() {
   // Polices de la marque (comme la plaquette) ; l'appli s'affiche avec la police du système en attendant.
-  useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Archivo_600SemiBold, Archivo_700Bold, Archivo_800ExtraBold });
+  useFonts({ Archivo_400Regular, Archivo_500Medium, Archivo_600SemiBold, Archivo_700Bold, Archivo_800ExtraBold });
   return (
     <SafeAreaProvider>
       <DataProvider>

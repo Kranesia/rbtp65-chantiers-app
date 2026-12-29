@@ -4,7 +4,6 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/archivo": "^0.4.2",
-    "@expo-google-fonts/inter": "^0.4.3",
     "@expo/metro-runtime": "~58.0.19",
     "@expo/vector-icons": "^15.1.1",
     "@pdf-lib/fontkit": "^1.1.1",

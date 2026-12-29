@@ -1,4 +1,4 @@
-// Système visuel de l'application : couleurs RBTP65, typographie (Archivo pour les titres, Inter pour le reste),
+// Système visuel de l'application : couleurs RBTP65, typographie (Archivo partout, comme les PDF),
 // composants de base. Tous les écrans passent par ici : changer un style ici change toute l'application.
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import {
@@ -15,14 +15,15 @@ export type NomIcone = React.ComponentProps<typeof Ionicons>['name'];
 
 export const C = {
   // Anthracite et orange du logo. L'orange signale l'action principale ; vert et rouge sont réservés aux statuts.
-  bg: '#f4f4f2', ink: '#1f2226', mute: '#6b6761', faible: '#a19b93', panel: '#ffffff', line: '#ebe8e3',
-  acc: '#f08700', accFonce: '#c46e00', accTxt: '#1d1d1d', accDoux: '#fff3e3', soft: '#f3f1ee', champ: '#f5f4f1', gris: '#eeece8', brun: '#6b5d4f',
-  err: '#c8371e', errDoux: '#fdecea', ok: '#2e7d32', okDoux: '#e8f4ea', info: '#2f5f8a', infoDoux: '#eaf1f8', nuit: '#2b2b2b',
+  bg: '#eceded', ink: '#1f2226', mute: '#5f6468', faible: '#8b9094', panel: '#ffffff', line: '#dfe1e2',
+  acc: '#f08700', accFonce: '#c46e00', accTxt: '#1d1d1d', accDoux: '#fff3e3', soft: '#f0f1f1', champ: '#ffffff', bordChamp: '#bcc2c6', gris: '#dcdfe1', brun: '#6b5d4f',
+  err: '#c8371e', errDoux: '#fdecea', ok: '#2e7d32', okDoux: '#e8f4ea', info: '#2f5f8a', infoDoux: '#eaf1f8', nuit: '#2b2d30', nuitTrait: '#4a4e53', nuitTxt: '#bfc4c8',
 };
 export const F = {
-  r: 'Inter_400Regular', m: 'Inter_500Medium', sb: 'Inter_600SemiBold', b: 'Inter_700Bold',
+  r: 'Archivo_400Regular', m: 'Archivo_500Medium', sb: 'Archivo_600SemiBold', b: 'Archivo_700Bold',
   titre: 'Archivo_700Bold', titreSb: 'Archivo_600SemiBold', chiffre: 'Archivo_800ExtraBold',
 };
+// Réservée à ce qui flotte au-dessus de l'écran (message, suggestions) ; les cartes n'ont pas d'ombre.
 const OMBRE: ViewStyle = Platform.select({
   web: { boxShadow: '0 1px 2px rgba(20,20,20,0.04), 0 6px 20px rgba(20,20,20,0.05)' } as ViewStyle,
   default: { shadowColor: '#1a1a1a', shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
@@ -31,15 +32,19 @@ const OMBRE: ViewStyle = Platform.select({
 /** Largeur d'écran « bureau » (ordinateur, tablette en paysage). */
 export const useLarge = () => useWindowDimensions().width >= 900;
 
-export function Ecran({ children, pied }: { children: React.ReactNode; pied?: React.ReactNode }) {
+/** `tete` : bandeau pleine largeur en haut du contenu (accueil). */
+export function Ecran({ children, pied, tete }: { children: React.ReactNode; pied?: React.ReactNode; tete?: React.ReactNode }) {
   const large = useLarge();
   // Tirer vers le bas pour synchroniser (téléphone).
   const { synchro, synchroniser, session } = useData();
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={{ padding: large ? 28 : 14, paddingBottom: pied ? 24 : 48 }} keyboardShouldPersistTaps="handled"
+      <ScrollView contentContainerStyle={{ paddingBottom: pied ? 24 : 48 }} keyboardShouldPersistTaps="handled"
         refreshControl={session && Platform.OS !== 'web' ? <RefreshControl refreshing={synchro} onRefresh={synchroniser} tintColor={C.acc} colors={[C.acc]} /> : undefined}>
-        <View style={{ width: '100%', maxWidth: 1080, alignSelf: 'center', gap: large ? 18 : 14 }}>{children}</View>
+        {tete}
+        <View style={{ padding: large ? 28 : 14, paddingBottom: 0 }}>
+          <View style={{ width: '100%', maxWidth: 1080, alignSelf: 'center', gap: large ? 18 : 14 }}>{children}</View>
+        </View>
       </ScrollView>
       {pied ? <BarreAction>{pied}</BarreAction> : null}
     </KeyboardAvoidingView>
@@ -71,7 +76,7 @@ export const Ligne = ({ children, style }: { children: React.ReactNode; style?: 
 /** Petit titre de section en capitales, avec une action à droite facultative. */
 export function SectionTitre({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6, minHeight: 40 }}>
       <Text style={s.section}>{children}</Text>{action}
     </View>
   );
@@ -98,33 +103,15 @@ export function Badge({ texte, ton = 'neutre', icone }: { texte: string; ton?: T
 }
 
 /** Chiffre clé : titre, grande valeur, détail ; touchable pour ouvrir l'écran concerné. */
-export function Tuile({ titre, valeur, detail, ton = 'neutre', icone, onPress, style, compact }: {
-  titre: string; valeur: string; detail?: string; ton?: Ton; icone?: NomIcone; onPress?: () => void; style?: ViewStyle; compact?: boolean;
+export function Tuile({ titre, valeur, detail, ton = 'neutre', icone, onPress, style }: {
+  titre: string; valeur: string; detail?: string; ton?: Ton; icone?: NomIcone; onPress?: () => void; style?: ViewStyle;
 }) {
   const t = TONS[ton];
-  if (compact) {
-    // Version resserrée (accueil) : icône + chiffre sur une ligne, titre dessous, détail seulement s'il y a quelque chose à voir.
-    return (
-      <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}
-        style={({ pressed }) => [s.carte, { padding: 14, gap: 4, flexGrow: 1, flexBasis: 150, minWidth: 140, opacity: pressed ? 0.75 : 1 }, style]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={{ fontFamily: F.chiffre, fontSize: 26, letterSpacing: -0.5, color: ton === 'danger' ? C.err : ton === 'alerte' ? C.accFonce : C.ink }} numberOfLines={1}>{valeur}</Text>
-          {icone ? <View style={{ width: 32, height: 32, borderRadius: 11, backgroundColor: ton === 'neutre' ? C.gris : t.fond, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name={icone} size={17} color={ton === 'neutre' ? C.ink : t.texte} />
-          </View> : null}
-        </View>
-        <Text style={{ fontFamily: F.sb, fontSize: 13.5, color: C.ink }} numberOfLines={1}>{titre}</Text>
-        {detail ? <Text style={{ fontFamily: F.r, fontSize: 12.5, color: ton === 'ok' || ton === 'neutre' ? C.faible : C.mute }} numberOfLines={1}>{detail}</Text> : null}
-      </Pressable>
-    );
-  }
   return (
     <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}
       style={({ pressed }) => [s.carte, { padding: 14, gap: 6, flexGrow: 1, flexBasis: 150, minWidth: 150, opacity: pressed ? 0.75 : 1 }, style]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        {icone ? <View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: ton === 'neutre' ? C.gris : t.fond, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name={icone} size={16} color={ton === 'neutre' ? C.ink : t.texte} />
-        </View> : null}
+        {icone ? <Ionicons name={icone} size={19} color={ton === 'neutre' ? C.mute : t.texte} /> : null}
         <Text style={{ fontFamily: F.m, fontSize: 13, color: C.mute, flexShrink: 1 }} numberOfLines={2}>{titre}</Text>
       </View>
       <Text style={{ fontFamily: F.chiffre, fontSize: 28, letterSpacing: -0.5, color: ton === 'danger' ? C.err : ton === 'ok' ? C.ok : C.ink }} numberOfLines={1} adjustsFontSizeToFit>{valeur}</Text>
@@ -141,9 +128,7 @@ export function LigneListe({ icone, titre, sousTitre, droite, onPress, ton = 'ne
   return (
     <Pressable onPress={onPress} disabled={!onPress}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: derniere ? 0 : 1, borderBottomColor: C.line, opacity: pressed ? 0.6 : 1 })}>
-      {icone ? <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: ton === 'neutre' ? C.gris : t.fond, alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name={icone} size={19} color={ton === 'neutre' ? C.ink : t.texte} />
-      </View> : null}
+      {icone ? <Ionicons name={icone} size={23} color={ton === 'neutre' ? C.ink : t.texte} style={{ width: 28, textAlign: 'center' }} /> : null}
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ fontFamily: F.sb, fontSize: 15.5, color: C.ink }}>{titre}</Text>
         {sousTitre ? <Text style={{ fontFamily: F.r, fontSize: 13.5, color: C.mute }}>{sousTitre}</Text> : null}
@@ -189,15 +174,12 @@ export function Actions({ actions }: { actions: Action[] }) {
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
       {liste.map(a => {
         const t = TONS[a.ton ?? 'neutre'];
-        const fondIcone = a.principal ? 'rgba(0,0,0,0.12)' : a.ton ? t.fond : C.gris;
         const couleurIcone = a.principal ? C.accTxt : a.ton ? t.texte : C.ink;
         return (
           <Pressable key={a.titre} onPress={a.onPress} accessibilityRole="button" accessibilityLabel={a.titre}
             style={({ pressed }) => [s.carte, { padding: 14, gap: 10, flexBasis: large ? '23%' : liste.length === 3 ? '30%' : '46%', flexGrow: 1, minHeight: 96, justifyContent: 'space-between' },
               a.principal && { backgroundColor: C.acc }, pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] }]}>
-            <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: fondIcone, alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name={a.icone} size={21} color={couleurIcone} />
-            </View>
+            <Ionicons name={a.icone} size={25} color={couleurIcone} />
             <View style={{ gap: 2 }}>
               <Text style={{ fontFamily: F.sb, fontSize: 15, color: a.principal ? C.accTxt : C.ink }} numberOfLines={2}>{a.titre}</Text>
               {a.detail ? <Text style={{ fontFamily: F.r, fontSize: 12.5, color: a.principal ? 'rgba(0,0,0,0.6)' : C.mute }} numberOfLines={1}>{a.detail}</Text> : null}
@@ -302,7 +284,7 @@ export function Segments<T extends string>({ options, value, onChange }: {
 export function Case({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
     <View style={s.case}>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: C.acc, false: '#d9d4cd' }} thumbColor="#fff" {...({ activeThumbColor: '#fff' } as object)} />
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: C.acc, false: '#bcc2c6' }} thumbColor="#fff" {...({ activeThumbColor: '#fff' } as object)} />
       <Text style={{ fontFamily: F.r, fontSize: 15.5, color: C.ink, flexShrink: 1 }}>{label}</Text>
     </View>
   );
@@ -444,20 +426,20 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 }
 
 export const s = StyleSheet.create({
-  carte: { backgroundColor: C.panel, borderRadius: 18, padding: 18, gap: 12, ...OMBRE },
+  carte: { backgroundColor: C.panel, borderRadius: 12, padding: 16, gap: 12 },
   titre: { fontFamily: F.titre, fontSize: 20, color: C.ink, letterSpacing: -0.4 },
   section: { fontFamily: F.titre, fontSize: 17, color: C.ink, letterSpacing: -0.3 },
   note: { fontFamily: F.r, fontSize: 14, color: C.mute, lineHeight: 20 },
   info: { borderWidth: 0, borderRadius: 14, padding: 14, gap: 4 },
   label: { fontFamily: F.m, fontSize: 13.5, color: C.mute, marginBottom: 6 },
-  input: { minHeight: 50, borderWidth: 1.5, borderColor: 'transparent', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16, fontFamily: F.r, color: C.ink, backgroundColor: C.champ },
+  input: { minHeight: 50, borderWidth: 1.5, borderColor: C.bordChamp, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16, fontFamily: F.r, color: C.ink, backgroundColor: C.champ },
   inputFocus: { borderColor: C.acc, backgroundColor: C.panel, ...(Platform.OS === 'web' ? ({ boxShadow: '0 0 0 3px rgba(240,135,0,0.15)', outlineStyle: 'none' } as object) : {}) },
-  bouton: { minHeight: 50, paddingHorizontal: 20, borderRadius: 14, borderWidth: 0, backgroundColor: C.gris, alignItems: 'center', justifyContent: 'center' },
-  boutonPetit: { minHeight: 38, paddingHorizontal: 14, borderRadius: 11 },
+  bouton: { minHeight: 50, paddingHorizontal: 20, borderRadius: 8, borderWidth: 0, backgroundColor: C.gris, alignItems: 'center', justifyContent: 'center' },
+  boutonPetit: { minHeight: 40, paddingHorizontal: 14, borderRadius: 8 },
   boutonTxt: { fontFamily: F.sb, fontSize: 15.5, color: C.ink },
-  segments: { flexDirection: 'row', backgroundColor: C.gris, borderRadius: 13, padding: 3, gap: 3 },
-  segment: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 10, paddingHorizontal: 6 },
-  segmentActif: { backgroundColor: C.panel, ...OMBRE },
+  segments: { flexDirection: 'row', backgroundColor: C.gris, borderRadius: 10, padding: 3, gap: 3 },
+  segment: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 7, paddingHorizontal: 6 },
+  segmentActif: { backgroundColor: C.panel },
   segmentTxt: { fontFamily: F.sb, fontSize: 15, color: C.mute, textAlign: 'center' },
   case: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46, minWidth: 150, flexGrow: 1, flexShrink: 1 },
   suggestions: { borderWidth: 0, borderColor: C.line, borderRadius: 14, backgroundColor: C.panel, marginTop: 4, overflow: 'hidden', ...OMBRE },

@@ -26,7 +26,7 @@ export function EnTete({ tous = true }: { tous?: boolean }) {
 }
 
 /** Pastille d'état de la synchronisation (point coloré + texte court), touchable pour synchroniser. */
-export function StatutSynchro() {
+export function StatutSynchro({ sombre }: { sombre?: boolean }) {
   const { enLigne, enAttente, synchro, erreur, synchroniser } = useData();
   const [couleur, texte] = !enLigne ? [C.err, `Hors ligne · ${enAttente} en attente d'envoi`]
     : erreur ? [C.err, `Synchronisation en échec · toucher pour réessayer`]
@@ -35,9 +35,9 @@ export function StatutSynchro() {
           : [C.ok, 'À jour'];
   return (
     <Pressable onPress={synchroniser} accessibilityRole="button" accessibilityLabel={`Synchronisation : ${texte}`}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', backgroundColor: C.panel, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5, opacity: pressed ? 0.7 : 1 })}>
-      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: couleur }} />
-      <Text style={{ fontFamily: F.m, fontSize: 12.5, color: erreur || !enLigne ? C.err : C.mute }} numberOfLines={1}>{texte}</Text>
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: sombre ? 'center' : 'flex-start', backgroundColor: sombre ? 'transparent' : C.panel, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5, opacity: pressed ? 0.7 : 1 })}>
+      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: sombre && couleur === C.ok ? '#6cc070' : sombre && couleur === C.err ? '#ff7a63' : couleur }} />
+      <Text style={{ fontFamily: F.m, fontSize: 12.5, color: sombre ? '#ffffff' : erreur || !enLigne ? C.err : C.mute }} numberOfLines={1}>{texte}</Text>
     </Pressable>
   );
 }

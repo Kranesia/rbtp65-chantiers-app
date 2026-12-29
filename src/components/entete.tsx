@@ -1,4 +1,4 @@
-// En-tête commun des écrans : fond de l'application, sans trait, titre affirmé, logo RBTP65 discret à droite.
+// En-tête commun des écrans : fond blanc, sans trait, titre affirmé, logo RBTP65 discret à droite.
 import { Image, View } from 'react-native';
 import { C, F } from './ui';
 
@@ -11,7 +11,7 @@ export function LogoEntete() {
 }
 
 export const STYLE_ENTETE = {
-  headerStyle: { backgroundColor: C.bg },
+  headerStyle: { backgroundColor: C.panel },
   headerTintColor: C.ink,
   headerTitleStyle: { fontFamily: F.titre, fontSize: 20, color: C.ink },
   headerShadowVisible: false,

@@ -1,7 +1,6 @@
 // Accueil : la journée en un coup d'œil, selon le rôle.
-// Chef : son chantier du jour, l'équipe pointée, le rapport, les actions rapides.
-// Responsable : en plus, les chiffres clés (heures à valider, dérapages, factures, flotte) et les chantiers en cours.
-import { useMemo } from 'react';
+// En haut, le chantier du jour et l'équipe sur la mire. Responsable : en plus, ce qui demande une action et les chantiers en cours.
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Redirect, router, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,16 +11,30 @@ import { controleFactures } from '../../lib/controle';
 import { alertes as alertesFlotte } from '../../lib/flotte';
 import { aValider } from '../../lib/validation';
 import { stockBas } from '../../lib/stock';
-import { chantiersEnCours, heuresParSemaine, journee, lundi, salutation } from '../../lib/accueil';
+import { chantiersEnCours, heuresParSemaine, salutation } from '../../lib/accueil';
 import { prochainJourOuvre } from '../../lib/planning';
+import { friseDuJour } from '../../lib/frise';
+import { Mire } from '../../components/mire';
 import {
-  Actions, Badge, Bouton, C, Carte, Choix, Ecran, EtatVide, F, Jauge, LigneListe, SectionTitre, Tuile, useLarge,
+  Actions, Bouton, C, Carte, Ecran, EtatVide, F, Jauge, SectionTitre, useLarge,
 } from '../../components/ui';
 import { StatutSynchro } from '../../components/commun';
 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const dateLongue = (d = new Date()) => `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}`;
+
+const heureActuelle = () => { const x = new Date(); return x.getHours() + x.getMinutes() / 60; };
+
+/** Bouton posé sur le bandeau sombre. */
+function BoutonBandeau({ titre, onPress, principal }: { titre: string; onPress: () => void; principal?: boolean }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button"
+      style={({ pressed }) => ({ flexGrow: 1, minHeight: 52, paddingHorizontal: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: principal ? C.acc : C.nuitTrait, opacity: pressed ? 0.8 : 1 })}>
+      <Text style={{ fontFamily: F.sb, fontSize: 16, color: principal ? C.accTxt : '#ffffff' }}>{titre}</Text>
+    </Pressable>
+  );
+}
 
 /** Petit histogramme des heures par semaine. */
 function Histogramme({ donnees }: { donnees: { lundi: string; heures: number }[] }) {
@@ -33,7 +46,7 @@ function Histogramme({ donnees }: { donnees: { lundi: string; heures: number }[]
         return (
           <View key={d.lundi} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
             <Text style={{ fontFamily: F.sb, fontSize: 11, color: derniere ? C.accFonce : C.mute }}>{d.heures ? fmtNum(d.heures, 0) : ''}</Text>
-            <View style={{ width: '100%', maxWidth: 34, height: Math.max(3, (d.heures / max) * 84), borderRadius: 6, backgroundColor: derniere ? C.acc : '#d9d3cb' }} />
+            <View style={{ width: '100%', maxWidth: 34, height: Math.max(3, (d.heures / max) * 84), backgroundColor: derniere ? C.acc : C.gris }} />
             <Text style={{ fontFamily: F.r, fontSize: 11, color: C.mute }}>{d.lundi.slice(8, 10)}/{d.lundi.slice(5, 7)}</Text>
           </View>
         );
@@ -51,19 +64,21 @@ export default function Accueil() {
   const admin = profil?.role === 'admin';
 
   const chantier = chantiers.find(c => c.id === cur && c.statut !== 'terminé');
-  const jour = useMemo(() => (chantier ? journee(saisies, chantier.id, auj) : null), [saisies, chantier, auj]);
+  const [choisir, setChoisir] = useState(false);
   const rapport = chantier ? rapports.find(r => r.chantier_id === chantier.id && r.date === auj) : undefined;
   const prevu = chantier ? d.planning.find(a => a.chantier_id === chantier.id && a.date === auj) : undefined;
+  const frise = useMemo(() => (chantier ? friseDuJour(saisies, chantier.id, auj, prevu?.personnes.map(p => p.nom)) : null), [saisies, chantier, auj, prevu]);
+  // Trait « maintenant » sur la mire, avancé toutes les minutes.
+  const [maintenant, setMaintenant] = useState(heureActuelle);
+  useEffect(() => { const t = setInterval(() => setMaintenant(heureActuelle()), 60000); return () => clearInterval(t); }, []);
   const demain = prochainJourOuvre(auj);
   const nbDemain = d.planning.filter(a => a.date === demain).length;
 
   const stats = useMemo(() => {
     if (!admin) return null;
     const semaine = heuresParSemaine(saisies, auj, 8);
-    const l0 = lundi(auj);
-    const personnesSemaine = new Set(saisies.filter(s => s.type === 'mo' && !s.supprime && s.date >= l0).map(s => s.costructor_user || s.salarie)).size;
     return {
-      semaine, personnesSemaine,
+      semaine,
       aValider: reglages.validationHeures !== false ? aValider(saisies).length : 0,
       budget: alertesBudget(chantiers, d.devis, saisies),
       factures: controleFactures(d.factures, d.commandes, saisies, d.fournisseurs.map(f => ({ id: f.id ?? '', nom: f.nom })), auj, undefined, undefined, d.stockMouvements).filter(l => l.etat !== 'ok'),
@@ -75,90 +90,104 @@ export default function Accueil() {
 
   if (profil?.role === 'conducteur') return <Redirect href="/flotte" />;
   const prenom = (profil?.nom ?? '').split(' ')[0];
-  const chantiersOpt = chantiers.filter(c => c.statut !== 'terminé').map(c => ({ value: c.id, label: c.nom, detail: c.ville }));
+  // Chantiers proposés pour la journée : ceux du planning d'abord.
+  const prevusAuj = new Set(d.planning.filter(a => a.date === auj).map(a => a.chantier_id));
+  const aChoisir = chantiers.filter(c => c.statut !== 'terminé').sort((a, b) => Number(prevusAuj.has(b.id)) - Number(prevusAuj.has(a.id)));
+
+  // Sous la mire : rendez-vous et engins du planning, livraisons déjà saisies.
+  const engins = (prevu?.vehicules ?? []).map(v => d.flotte.find(x => x.id === v)?.nom).filter(Boolean).join(', ');
+  const livraisons = chantier ? saisies.filter(x => x.type === 'mat' && !x.supprime && x.chantier_id === chantier.id && x.date === auj).length : 0;
+  const infosJour = [prevu?.debut && `Rendez-vous à ${prevu.debut}.`, engins && `Engins prévus : ${engins}.`, livraisons && `${livraisons} livraison${livraisons > 1 ? 's' : ''} saisie${livraisons > 1 ? 's' : ''}.`].filter(Boolean).join(' ');
+
+  const alertesDuJour = !stats ? [] : ([
+    { n: stats.aValider, titre: 'Heures à valider', detail: 'Avant l\'envoi dans Costructor', lien: '/validation', grave: false },
+    { n: new Set(stats.budget.map(a => a.chantierId)).size, titre: 'Chantiers qui dérapent', detail: stats.budget[0]?.message, lien: '/recap', grave: true },
+    { n: stats.flotte.length, titre: 'Flotte à surveiller', detail: stats.flotte[0] && `${stats.flotte[0].vehicule.nom} : ${stats.flotte[0].libelle}`, lien: '/flotte', grave: stats.flotte.some(a => a.etat === 'depasse') },
+    { n: stats.factures.length, titre: 'Factures à regarder', detail: stats.factures[0]?.fournisseur, lien: '/factures', grave: false },
+    { n: stats.stock.length, titre: 'Articles à commander', detail: stats.stock[0] && `${stats.stock[0].article.nom} : reste ${fmtNum(stats.stock[0].etat.qte)} ${stats.stock[0].article.unite}`, lien: '/stock', grave: stats.stock.some(x => x.etat.qte <= 0) },
+  ] as { n: number; titre: string; detail?: string; lien: Href; grave: boolean }[]).filter(a => a.n > 0);
+
+  // Bandeau du jour : couleur enrobé, pleine largeur. C'est la seule pièce forte de l'écran, le reste est sobre.
+  const bandeau = (
+    <View style={{ backgroundColor: C.nuit, paddingHorizontal: large ? 28 : 18, paddingTop: 18, paddingBottom: 22 }}>
+      <View style={{ width: '100%', maxWidth: 1080, alignSelf: 'center', gap: 18 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <Text style={{ fontFamily: F.m, fontSize: 15, color: C.nuitTxt, flexShrink: 1 }}>{salutation()}{prenom ? ` ${prenom}` : ''}, {dateLongue()}</Text>
+          <StatutSynchro sombre />
+        </View>
+        {chantier && !choisir ? (
+          <>
+            <Pressable onPress={() => setChoisir(true)} accessibilityRole="button" accessibilityLabel={`Chantier du jour : ${chantier.nom}. Changer de chantier`} style={({ pressed }) => ({ gap: 4, opacity: pressed ? 0.7 : 1 })}>
+              <Text style={{ fontFamily: F.chiffre, fontSize: large ? 44 : 34, lineHeight: large ? 48 : 37, letterSpacing: -0.8, color: '#ffffff' }}>{chantier.nom}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={{ fontFamily: F.m, fontSize: 15, color: C.nuitTxt }}>{chantier.ville ? `${chantier.ville}, changer de chantier` : 'Changer de chantier'}</Text>
+                <Ionicons name="chevron-down" size={16} color={C.nuitTxt} />
+              </View>
+            </Pressable>
+            <Mire frise={frise!} maintenant={maintenant} />
+            {infosJour ? <Text style={{ fontFamily: F.r, fontSize: 15, lineHeight: 21, color: C.nuitTxt }}>{infosJour}</Text> : null}
+            {!frise!.lignes.length ? <Text style={{ fontFamily: F.r, fontSize: 15, color: C.nuitTxt }}>Personne n'est pointé aujourd'hui.</Text> : null}
+            <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+              <BoutonBandeau principal titre="Heures de l'équipe" onPress={() => router.push('/equipe')} />
+              <BoutonBandeau titre={rapport ? 'Voir le rapport' : 'Faire le rapport'} onPress={() => router.push('/rapport')} />
+            </View>
+          </>
+        ) : (
+          <View style={{ gap: 10 }}>
+            <Text style={{ fontFamily: F.chiffre, fontSize: large ? 44 : 34, lineHeight: large ? 48 : 37, letterSpacing: -0.8, color: '#ffffff' }}>Quel chantier aujourd'hui ?</Text>
+            <View>
+              {aChoisir.slice(0, 5).map(c => (
+                <Pressable key={c.id} onPress={() => { setCur(c.id); setChoisir(false); }} accessibilityRole="button"
+                  style={({ pressed }) => ({ minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: C.nuitTrait, opacity: pressed ? 0.6 : 1 })}>
+                  <View style={{ flex: 1, paddingVertical: 8 }}>
+                    <Text style={{ fontFamily: F.sb, fontSize: 17, color: '#ffffff' }} numberOfLines={1}>{c.nom}</Text>
+                    <Text style={{ fontFamily: F.r, fontSize: 14, color: C.nuitTxt }} numberOfLines={1}>{prevusAuj.has(c.id) ? 'Prévu au planning' : c.ville || 'Commune à compléter'}</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={C.acc} />
+                </Pressable>
+              ))}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+              {!aChoisir.length ? <BoutonBandeau principal titre="Créer un chantier" onPress={() => router.push('/chantiers')} /> : null}
+              {aChoisir.length > 5 ? <BoutonBandeau titre={`Voir les ${aChoisir.length} chantiers`} onPress={() => router.push('/chantiers')} /> : null}
+              {chantier ? <BoutonBandeau titre={`Garder ${chantier.nom}`} onPress={() => setChoisir(false)} /> : null}
+            </View>
+          </View>
+        )}
+      </View>
+    </View>
+  );
 
   return (
-    <Ecran>
-      <View style={{ gap: 4 }}>
-        <Text style={{ fontFamily: F.r, fontSize: 15, color: C.mute }}>{dateLongue().replace(/^./, c => c.toUpperCase())}</Text>
-        <Text style={{ fontFamily: F.titre, fontSize: large ? 32 : 28, color: C.ink, letterSpacing: -0.6 }}>{salutation()}{prenom ? ` ${prenom}` : ''}</Text>
-        <View style={{ marginTop: 4 }}><StatutSynchro /></View>
-      </View>
+    <Ecran tete={bandeau}>
+      {stats ? (
+        <Carte style={{ paddingVertical: 6, gap: 0 }}>
+          {!alertesDuJour.length ? <Text style={{ fontFamily: F.r, fontSize: 15, color: C.mute, paddingVertical: 12 }}>Rien à traiter. Les alertes sur les heures, les budgets, la flotte, les factures et le stock s'affichent ici.</Text> : null}
+          {alertesDuJour.map((a, i) => (
+            <Pressable key={a.titre} onPress={() => router.push(a.lien)} accessibilityRole="button"
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 11, borderBottomWidth: i === alertesDuJour.length - 1 ? 0 : 1, borderBottomColor: C.line, opacity: pressed ? 0.6 : 1 })}>
+              <Text style={{ fontFamily: F.chiffre, fontSize: 26, minWidth: 34, textAlign: 'center', color: a.grave ? C.err : C.accFonce, fontVariant: ['tabular-nums'] }}>{a.n}</Text>
+              <View style={{ flex: 1, gap: 1 }}>
+                <Text style={{ fontFamily: F.sb, fontSize: 16, color: C.ink }}>{a.titre}</Text>
+                {a.detail ? <Text style={{ fontFamily: F.r, fontSize: 14, color: C.mute }} numberOfLines={2}>{a.detail}</Text> : null}
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={C.faible} />
+            </Pressable>
+          ))}
+        </Carte>
+      ) : null}
 
-      {stats && (
-        <>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-            <Tuile compact icone="checkmark-done-outline" titre="Heures à valider" valeur={String(stats.aValider)} ton={stats.aValider ? 'alerte' : 'ok'}
-              detail={stats.aValider ? 'avant envoi dans Costructor' : 'tout est validé'} onPress={() => router.push('/validation')} />
-            <Tuile compact icone="time-outline" titre="Heures cette semaine" valeur={`${fmtNum(stats.semaine[stats.semaine.length - 1].heures, 0)} h`}
-              detail={`${stats.personnesSemaine} personne${stats.personnesSemaine > 1 ? 's' : ''}`} onPress={() => router.push('/recap')} />
-            <Tuile compact icone="trending-up-outline" titre="Chantiers qui dérapent" valeur={String(new Set(stats.budget.map(a => a.chantierId)).size)}
-              ton={stats.budget.length ? 'danger' : 'ok'} detail={stats.budget[0]?.message ?? 'budgets tenus'} onPress={() => router.push('/recap')} />
-            <Tuile compact icone="receipt-outline" titre="Factures à regarder" valeur={String(stats.factures.length)} ton={stats.factures.length ? 'alerte' : 'ok'}
-              detail={stats.factures[0] ? `${stats.factures[0].fournisseur}` : 'rien à signaler'} onPress={() => router.push('/factures')} />
-            <Tuile compact icone="car-outline" titre="Flotte à surveiller" valeur={String(stats.flotte.length)} ton={stats.flotte.some(a => a.etat === 'depasse') ? 'danger' : stats.flotte.length ? 'alerte' : 'ok'}
-              detail={stats.flotte[0] ? `${stats.flotte[0].vehicule.nom} · ${stats.flotte[0].libelle}` : 'échéances à jour'} onPress={() => router.push('/flotte')} />
-            {d.stockArticles.length ? <Tuile compact icone="cube-outline" titre="Stock bas" valeur={String(stats.stock.length)} ton={stats.stock.some(x => x.etat.qte <= 0) ? 'danger' : stats.stock.length ? 'alerte' : 'ok'}
-              detail={stats.stock[0] ? `${stats.stock[0].article.nom} : ${fmtNum(stats.stock[0].etat.qte)} ${stats.stock[0].article.unite}` : 'au-dessus des seuils'} onPress={() => router.push('/stock')} /> : null}
-          </View>
-        </>
-      )}
-
-      <View style={{ flexDirection: large ? 'row' : 'column', gap: large ? 18 : 14, alignItems: 'flex-start' }}>
-        <View style={{ flex: large ? 1.1 : undefined, width: large ? undefined : '100%', gap: 12 }}>
-          <SectionTitre>Aujourd'hui sur le chantier</SectionTitre>
-          <Carte>
-            <Choix label="Chantier" value={chantier?.id ?? ''} options={chantiersOpt} onChange={setCur} recherche placeholder="Choisir le chantier du jour" />
-            {!chantier ? (
-              <EtatVide icone="business-outline" titre="Aucun chantier choisi" texte="Choisissez le chantier du jour pour voir l'équipe pointée et le rapport." />
-            ) : (
-              <>
-                <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
-                  <Badge icone="people" texte={`${jour!.personnes.length} pointé${jour!.personnes.length > 1 ? 's' : ''} · ${fmtNum(jour!.heures)} h`} ton={jour!.personnes.length ? 'ok' : 'neutre'} />
-                  <Badge icone="document-text" texte={rapport ? 'Rapport fait' : 'Rapport à faire'} ton={rapport ? 'ok' : 'alerte'} />
-                  {jour!.livraisons ? <Badge icone="cube" texte={`${jour!.livraisons} livraison${jour!.livraisons > 1 ? 's' : ''}`} ton="info" /> : null}
-                </View>
-                {prevu ? (
-                  <Text style={{ fontFamily: F.r, fontSize: 13.5, color: C.mute }}>
-                    Prévu au planning{prevu.debut ? ` (${prevu.debut})` : ''} : {prevu.personnes.map(p => {
-                      const ok = jour!.personnes.some(x => x.nom === p.nom);
-                      return `${p.nom}${ok ? ' ✓' : ''}`;
-                    }).join(', ') || 'personne'}{prevu.vehicules.length ? ` · ${prevu.vehicules.map(v => d.flotte.find(x => x.id === v)?.nom ?? '').join(', ')}` : ''}
-                  </Text>
-                ) : null}
-                {jour!.personnes.length ? (
-                  <View>
-                    {jour!.personnes.map((p, i) => (
-                      <LigneListe key={p.nom} icone={p.interim ? 'person-outline' : 'person'} titre={p.nom} sousTitre={p.interim ? 'Intérim' : 'Salarié'}
-                        droite={`${fmtNum(p.heures)} h`} derniere={i === jour!.personnes.length - 1} />
-                    ))}
-                  </View>
-                ) : (
-                  <EtatVide icone="people-outline" titre="Personne n'est pointé aujourd'hui"
-                    action={<Bouton type="principal" icone="people" titre="Saisir les heures de l'équipe" onPress={() => router.push('/equipe')} />} />
-                )}
-              </>
-            )}
-          </Carte>
-        </View>
-
-        <View style={{ flex: large ? 1 : undefined, width: large ? undefined : '100%', gap: 12 }}>
-          <SectionTitre>Actions rapides</SectionTitre>
-          <Actions actions={[
-            { titre: "Heures de l'équipe", icone: 'people-outline', principal: true, detail: 'Toute l\'équipe d\'un coup', onPress: () => router.push('/equipe') },
-            { titre: rapport ? 'Rapport du jour' : 'Faire le rapport', icone: 'document-text-outline', detail: rapport ? 'Déjà fait ✓' : 'Météo, travaux, photos', onPress: () => router.push('/rapport') },
-            { titre: 'Planning', icone: 'calendar-outline', detail: nbDemain ? `${nbDemain} chantier${nbDemain > 1 ? 's' : ''} le ${demain.slice(8, 10)}/${demain.slice(5, 7)}` : 'Équipes et engins', onPress: () => router.push('/planning') },
-            { titre: 'Livraison', icone: 'cube-outline', detail: 'Matériaux, photo du BL', onPress: () => router.push({ pathname: '/saisir', params: { type: 'mat' } }) },
-            { titre: 'Bon de commande', icone: 'cart-outline', detail: 'PDF fournisseur', onPress: () => router.push({ pathname: '/commande', params: { id: 'nouveau' } }) },
-            { titre: 'Stock', icone: 'file-tray-full-outline', detail: 'Sortie, inventaire', onPress: () => router.push('/stock') },
-          ]} />
-        </View>
-      </View>
+      <Actions actions={[
+        { titre: 'Livraison', icone: 'cube-outline', detail: 'Matériaux, photo du BL', onPress: () => router.push({ pathname: '/saisir', params: { type: 'mat' } }) },
+        { titre: 'Planning', icone: 'calendar-outline', detail: nbDemain ? `${nbDemain} chantier${nbDemain > 1 ? 's' : ''} le ${demain.slice(8, 10)}/${demain.slice(5, 7)}` : 'Équipes et engins', onPress: () => router.push('/planning') },
+        { titre: 'Bon de commande', icone: 'cart-outline', detail: 'PDF fournisseur', onPress: () => router.push({ pathname: '/commande', params: { id: 'nouveau' } }) },
+        { titre: 'Stock', icone: 'file-tray-full-outline', detail: 'Sortie, inventaire', onPress: () => router.push('/stock') },
+      ]} />
 
       {stats && (
         <View style={{ flexDirection: large ? 'row' : 'column', gap: large ? 18 : 14, alignItems: 'flex-start' }}>
           <View style={{ flex: large ? 1 : undefined, width: large ? undefined : '100%', gap: 12 }}>
-            <SectionTitre>Heures par semaine</SectionTitre>
+            <SectionTitre>{`Heures par semaine, ${fmtNum(stats.semaine[stats.semaine.length - 1].heures, 0)} h en cours`}</SectionTitre>
             <Carte><Histogramme donnees={stats.semaine} /></Carte>
           </View>
           <View style={{ flex: large ? 1.1 : undefined, width: large ? undefined : '100%', gap: 12 }}>
@@ -176,7 +205,7 @@ export default function Accueil() {
                   </View>
                   {r.consomme != null ? <Jauge part={r.consomme} /> : null}
                   <Text style={{ fontFamily: F.r, fontSize: 13, color: C.mute }}>
-                    {fmtNum(r.heuresSemaine)} h cette semaine{r.margeProjetee != null ? ` · marge projetée ${fmtEuro(r.margeProjetee)}` : ' · pas de devis relié'}
+                    {fmtNum(r.heuresSemaine)} h cette semaine, {r.margeProjetee != null ? `marge projetée ${fmtEuro(r.margeProjetee)}` : 'pas de devis relié'}
                   </Text>
                 </Pressable>
               ))}

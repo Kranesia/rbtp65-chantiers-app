@@ -67,7 +67,7 @@ export default function Chantiers() {
         {propositions.length > 0 && (
           <View style={{ gap: 4 }}>
             {propositions.map(c => (
-              <Pressable key={libelle(c)} onPress={() => set('ville', libelle(c))} style={{ paddingVertical: 11, paddingHorizontal: 14, backgroundColor: C.champ, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Pressable key={libelle(c)} onPress={() => set('ville', libelle(c))} style={{ paddingVertical: 11, paddingHorizontal: 14, backgroundColor: C.soft, borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Ionicons name="location-outline" size={16} color={C.mute} />
                 <Text style={{ fontFamily: F.r, fontSize: 15, color: C.ink }}>{libelle(c)}</Text>
               </Pressable>
@@ -91,7 +91,7 @@ export default function Chantiers() {
       )}
       {msg ? <Badge icone="checkmark-circle" texte={msg} ton="ok" /> : null}
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.panel, borderRadius: 14, paddingHorizontal: 14, minHeight: 48 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.panel, borderWidth: 1.5, borderColor: C.bordChamp, borderRadius: 8, paddingHorizontal: 14, minHeight: 50 }}>
         <Ionicons name="search" size={18} color={C.faible} />
         <TextInput value={q} onChangeText={setQ} placeholder="Rechercher (nom, client, commune)" placeholderTextColor={C.faible}
           style={{ flex: 1, fontFamily: F.r, fontSize: 15.5, color: C.ink, paddingVertical: 10, ...({ outlineStyle: 'none' } as object) }} />
@@ -110,22 +110,21 @@ export default function Chantiers() {
           <Carte key={c.id} style={actif ? { borderWidth: 2, borderColor: C.acc, padding: 16 } : undefined}>
             <Pressable onPress={() => { setCur(c.id); router.navigate('/'); }} style={({ pressed }) => ({ gap: 8, opacity: pressed ? 0.7 : 1 })}>
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
-                <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: c.statut === 'terminé' ? C.gris : C.accDoux, alignItems: 'center', justifyContent: 'center' }}>
-                  <Ionicons name={c.statut === 'terminé' ? 'checkmark-done' : 'construct'} size={20} color={c.statut === 'terminé' ? C.mute : C.accFonce} />
-                </View>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={{ fontFamily: F.titre, fontSize: 17, color: C.ink, letterSpacing: -0.3 }}>{c.nom}</Text>
                   <Text style={{ fontFamily: F.r, fontSize: 13.5, color: C.mute }} numberOfLines={1}>{[c.client, c.ville].filter(Boolean).join(' · ') || 'Client et commune à compléter'}</Text>
                 </View>
                 <Text style={{ fontFamily: F.chiffre, fontSize: 16, color: C.ink }}>{fmtEuro(total)}</Text>
               </View>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                {actif ? <Badge icone="star" texte="Chantier du jour" ton="alerte" /> : null}
-                {c.km != null ? <Badge icone="navigate-outline" texte={`${zoneLabel(zoneOf(c.km))} · ${fmtNum(c.km, 0)} km`} /> : null}
-                <Badge icone="list-outline" texte={`${l.length} saisie${l.length > 1 ? 's' : ''}`} />
-                <Badge icone={c.costructor_id ? 'link' : 'time-outline'} ton={c.costructor_id ? 'ok' : c.statut === 'en cours' ? 'info' : 'neutre'}
-                  texte={c.costructor_id ? 'Costructor' : c.statut === 'en cours' ? 'Costructor à la prochaine synchro' : 'Non relié'} />
-              </View>
+              <Text style={{ fontFamily: F.r, fontSize: 14, color: C.mute }}>
+                {[c.km != null ? `${zoneLabel(zoneOf(c.km))}, ${fmtNum(c.km, 0)} km` : null, `${l.length} saisie${l.length > 1 ? 's' : ''}`].filter(Boolean).join(', ')}
+              </Text>
+              {actif || !c.costructor_id ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {actif ? <Badge texte="Chantier du jour" ton="alerte" /> : null}
+                  {!c.costructor_id ? <Badge ton={c.statut === 'en cours' ? 'info' : 'neutre'} texte={c.statut === 'en cours' ? 'Costructor à la prochaine synchro' : 'Non relié à Costructor'} /> : null}
+                </View>
+              ) : null}
             </Pressable>
             <View style={{ flexDirection: 'row', gap: 8, borderTopWidth: 1, borderTopColor: C.soft, paddingTop: 10 }}>
               <Bouton petit icone="document-text-outline" titre="Rapports" onPress={() => { setCur(c.id); router.push('/rapports'); }} />
