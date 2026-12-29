@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useData, useSelection, nouvelId } from '../../lib/store';
 import { cout, distanceKm, fmtEuro, fmtNum, num, zoneLabel, zoneOf, type Chantier } from '../../lib/calc';
 import { chercherCommunes, libelle, trouverCommune } from '../../lib/communes';
-import { Bouton, C, Carte, Champ, Choix, Ecran, Info, Ligne, Note, Titre } from '../../components/ui';
+import { Badge, Bouton, C, Carte, Champ, Choix, Ecran, EtatVide, F, Info, Ligne, Segments, Titre, s as st } from '../../components/ui';
 
 const VIDE = { nom: '', client: '', ville: '', adresse: '', km: '', statut: 'en cours' };
 
@@ -15,6 +16,9 @@ export default function Chantiers() {
   const [editId, setEditId] = useState<string>();
   const [confirmer, setConfirmer] = useState<string>();
   const [msg, setMsg] = useState<string>();
+  const [ouvert, setOuvert] = useState(false);
+  const [q, setQ] = useState('');
+  const [filtre, setFiltre] = useState<'en cours' | 'terminé' | 'tous'>('en cours');
   const set = (k: keyof typeof VIDE, v: string) => setF(p => ({ ...p, [k]: v }));
 
   const commune = trouverCommune(f.ville);
@@ -26,6 +30,10 @@ export default function Chantiers() {
     return { km: Math.round(distanceKm([d.lat, d.lon], [commune[2], commune[3]]) * 10) / 10, force: false };
   }, [f.km, commune, reglages.depart]);
 
+  const n = q.toLowerCase().trim();
+  const liste = chantiers.filter(c => (filtre === 'tous' || (filtre === 'terminé') === (c.statut === 'terminé'))
+    && (!n || `${c.nom} ${c.client ?? ''} ${c.ville ?? ''} ${c.adresse ?? ''}`.toLowerCase().includes(n)));
+
   const enregistrer = () => {
     if (!f.nom.trim()) { setMsg('Donnez un nom au chantier.'); return; }
     const c: Chantier = {
@@ -36,15 +44,18 @@ export default function Chantiers() {
     enregistrerChantier(c);
     if (!cur) setCur(c.id);
     setMsg(`${editId ? 'Chantier modifié' : 'Chantier créé'} · ${dist ? zoneLabel(zoneOf(dist.km)) : 'zone inconnue'}`);
-    setF(VIDE); setEditId(undefined);
+    setF(VIDE); setEditId(undefined); setOuvert(false);
   };
   const modifier = (c: Chantier) => {
-    setEditId(c.id);
+    setEditId(c.id); setOuvert(true); setMsg(undefined);
     setF({ nom: c.nom, client: c.client ?? '', ville: c.ville ?? '', adresse: c.adresse ?? '', km: c.km_force && c.km != null ? String(c.km).replace('.', ',') : '', statut: c.statut });
   };
 
   return (
     <Ecran>
+      {!ouvert ? (
+        <Bouton type="principal" icone="add" titre="Nouveau chantier" onPress={() => { setOuvert(true); setEditId(undefined); setF(VIDE); setMsg(undefined); }} />
+      ) : (
       <Carte>
         <Titre>{editId ? 'Modifier le chantier' : 'Nouveau chantier'}</Titre>
         <Champ label="Nom du chantier" requis value={f.nom} onChangeText={v => set('nom', v)} placeholder="Ex. VRD lotissement Les Tilleuls" />
@@ -56,8 +67,9 @@ export default function Chantiers() {
         {propositions.length > 0 && (
           <View style={{ gap: 4 }}>
             {propositions.map(c => (
-              <Pressable key={libelle(c)} onPress={() => set('ville', libelle(c))} style={{ padding: 10, backgroundColor: C.soft, borderRadius: 5 }}>
-                <Text style={{ fontSize: 15 }}>{libelle(c)}</Text>
+              <Pressable key={libelle(c)} onPress={() => set('ville', libelle(c))} style={{ paddingVertical: 11, paddingHorizontal: 14, backgroundColor: C.champ, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Ionicons name="location-outline" size={16} color={C.mute} />
+                <Text style={{ fontFamily: F.r, fontSize: 15, color: C.ink }}>{libelle(c)}</Text>
               </Pressable>
             ))}
           </View>
@@ -66,45 +78,77 @@ export default function Chantiers() {
         <Champ label="Distance forcée (km)" value={f.km} onChangeText={v => set('km', v)} clavier="decimal-pad" placeholder="Automatique" />
         <Info>
           {dist
-            ? <Text style={{ fontSize: 16 }}><Text style={{ fontWeight: '700' }}>{zoneLabel(zoneOf(dist.km))}</Text> · {fmtNum(dist.km, 1)} km {dist.force ? '(distance forcée)' : `à vol d'oiseau de ${reglages.depart.nom}`}</Text>
-            : <Text style={{ fontSize: 15 }}>Choisissez la commune : la distance et la zone se calculent seules.</Text>}
+            ? <Text style={{ fontFamily: F.r, fontSize: 15, color: C.ink }}><Text style={{ fontFamily: F.b }}>{zoneLabel(zoneOf(dist.km))}</Text> · {fmtNum(dist.km, 1)} km {dist.force ? '(distance forcée)' : `à vol d'oiseau de ${reglages.depart.nom}`}</Text>
+            : <Text style={{ fontFamily: F.r, fontSize: 15, color: C.ink }}>Choisissez la commune : la distance et la zone se calculent seules.</Text>}
         </Info>
         <Ligne style={{ justifyContent: 'flex-end' }}>
-          {editId && <Bouton titre="Annuler" onPress={() => { setEditId(undefined); setF(VIDE); }} />}
-          <Bouton type="principal" titre={editId ? 'Enregistrer' : 'Créer le chantier'} onPress={enregistrer} />
+          {editId ? <SupprimerChantier id={editId} nb={saisies.filter(e => e.chantier_id === editId).length} confirmer={confirmer} setConfirmer={setConfirmer}
+            onSupprime={() => { supprimerChantier(editId); if (cur === editId) setCur(''); setEditId(undefined); setF(VIDE); setOuvert(false); }} /> : null}
+          <Bouton titre="Annuler" onPress={() => { setEditId(undefined); setF(VIDE); setOuvert(false); }} />
+          <Bouton type="principal" icone="checkmark" titre={editId ? 'Enregistrer' : 'Créer le chantier'} onPress={enregistrer} />
         </Ligne>
-        {msg ? <Text style={{ fontSize: 15 }}>{msg}</Text> : null}
       </Carte>
+      )}
+      {msg ? <Badge icone="checkmark-circle" texte={msg} ton="ok" /> : null}
 
-      <Carte>
-        <Titre>Liste des chantiers</Titre>
-        {!chantiers.length && <Note>Aucun chantier pour le moment.</Note>}
-        {chantiers.map(c => {
-          const l = saisies.filter(e => e.chantier_id === c.id);
-          const total = l.reduce((s, e) => s + cout(e), 0);
-          return (
-            <View key={c.id} style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line, gap: 4 }}>
-              <Text style={{ fontSize: 17, fontWeight: '700' }}>{c.nom} <Text style={{ fontSize: 13, color: c.statut === 'terminé' ? C.mute : C.acc }}>{c.statut}</Text></Text>
-              <Note>{[c.client, c.adresse, c.ville].filter(Boolean).join(' · ') || '—'}</Note>
-              <Note>{c.km != null ? `${zoneLabel(zoneOf(c.km))} · ${fmtNum(c.km, 1)} km · ` : ''}{l.length} saisie{l.length > 1 ? 's' : ''} · {fmtEuro(total)} HT</Note>
-              <Text style={{ fontSize: 13, color: c.costructor_id ? C.mute : C.acc }}>
-                {c.costructor_id ? '✓ Relié à Costructor' : c.statut === 'en cours' ? 'Sera créé dans Costructor cette nuit' : 'Non relié à Costructor'}
-              </Text>
-              <Ligne style={{ justifyContent: 'flex-end' }}>
-                <Bouton petit titre="Ouvrir" onPress={() => { setCur(c.id); router.navigate('/'); }} />
-                <Bouton petit titre="Rapports" onPress={() => { setCur(c.id); router.push('/rapports'); }} />
-                <Bouton petit titre="Modifier" onPress={() => modifier(c)} />
-                <Bouton petit type={confirmer === c.id ? 'principal' : 'danger'}
-                  titre={confirmer === c.id ? (l.length ? `Confirmer (+${l.length} saisies)` : 'Confirmer') : 'Supprimer'}
-                  onPress={() => {
-                    if (confirmer === c.id) { supprimerChantier(c.id); setConfirmer(undefined); if (cur === c.id) setCur(''); }
-                    else { setConfirmer(c.id); setTimeout(() => setConfirmer(x => (x === c.id ? undefined : x)), 5000); }
-                  }} />
-              </Ligne>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.panel, borderRadius: 14, paddingHorizontal: 14, minHeight: 48 }}>
+        <Ionicons name="search" size={18} color={C.faible} />
+        <TextInput value={q} onChangeText={setQ} placeholder="Rechercher (nom, client, commune)" placeholderTextColor={C.faible}
+          style={{ flex: 1, fontFamily: F.r, fontSize: 15.5, color: C.ink, paddingVertical: 10, ...({ outlineStyle: 'none' } as object) }} />
+      </View>
+      <Segments value={filtre} onChange={setFiltre} options={[
+        { value: 'en cours', label: `En cours (${chantiers.filter(c => c.statut !== 'terminé').length})` },
+        { value: 'terminé', label: `Terminés (${chantiers.filter(c => c.statut === 'terminé').length})` },
+        { value: 'tous', label: 'Tous' }]} />
+
+      {!liste.length ? <Carte><EtatVide icone="business-outline" titre={chantiers.length ? 'Aucun chantier ne correspond' : 'Aucun chantier pour le moment'} /></Carte> : null}
+      {liste.map(c => {
+        const l = saisies.filter(e => e.chantier_id === c.id);
+        const total = l.reduce((x, e) => x + cout(e), 0);
+        const actif = cur === c.id;
+        return (
+          <Carte key={c.id} style={actif ? { borderWidth: 2, borderColor: C.acc, padding: 16 } : undefined}>
+            <Pressable onPress={() => { setCur(c.id); router.navigate('/'); }} style={({ pressed }) => ({ gap: 8, opacity: pressed ? 0.7 : 1 })}>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+                <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: c.statut === 'terminé' ? C.gris : C.accDoux, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name={c.statut === 'terminé' ? 'checkmark-done' : 'construct'} size={20} color={c.statut === 'terminé' ? C.mute : C.accFonce} />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={{ fontFamily: F.titre, fontSize: 17, color: C.ink, letterSpacing: -0.3 }}>{c.nom}</Text>
+                  <Text style={{ fontFamily: F.r, fontSize: 13.5, color: C.mute }} numberOfLines={1}>{[c.client, c.ville].filter(Boolean).join(' · ') || 'Client et commune à compléter'}</Text>
+                </View>
+                <Text style={{ fontFamily: F.chiffre, fontSize: 16, color: C.ink }}>{fmtEuro(total)}</Text>
+              </View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {actif ? <Badge icone="star" texte="Chantier du jour" ton="alerte" /> : null}
+                {c.km != null ? <Badge icone="navigate-outline" texte={`${zoneLabel(zoneOf(c.km))} · ${fmtNum(c.km, 0)} km`} /> : null}
+                <Badge icone="list-outline" texte={`${l.length} saisie${l.length > 1 ? 's' : ''}`} />
+                <Badge icone={c.costructor_id ? 'link' : 'time-outline'} ton={c.costructor_id ? 'ok' : c.statut === 'en cours' ? 'info' : 'neutre'}
+                  texte={c.costructor_id ? 'Costructor' : c.statut === 'en cours' ? 'Costructor à la prochaine synchro' : 'Non relié'} />
+              </View>
+            </Pressable>
+            <View style={{ flexDirection: 'row', gap: 8, borderTopWidth: 1, borderTopColor: C.soft, paddingTop: 10 }}>
+              <Bouton petit icone="document-text-outline" titre="Rapports" onPress={() => { setCur(c.id); router.push('/rapports'); }} />
+              <Bouton petit icone="stats-chart-outline" titre="Récap" onPress={() => { setCur(c.id); router.push('/recap'); }} />
+              <Bouton petit icone="create-outline" titre="Modifier" onPress={() => modifier(c)} />
             </View>
-          );
-        })}
-      </Carte>
+          </Carte>
+        );
+      })}
     </Ecran>
+  );
+}
+
+/** Suppression d'un chantier, dans le formulaire de modification (confirmation en deux temps). */
+function SupprimerChantier({ id, nb, confirmer, setConfirmer, onSupprime }: {
+  id: string; nb: number; confirmer?: string; setConfirmer: (f: (x?: string) => string | undefined) => void; onSupprime: () => void;
+}) {
+  const ok = confirmer === id;
+  return (
+    <Bouton type={ok ? 'principal' : 'danger'} icone="trash-outline" titre={ok ? (nb ? `Confirmer (+${nb} saisies)` : 'Confirmer') : 'Supprimer'}
+      onPress={() => {
+        if (ok) { onSupprime(); setConfirmer(() => undefined); }
+        else { setConfirmer(() => id); setTimeout(() => setConfirmer(x => (x === id ? undefined : x)), 5000); }
+      }} />
   );
 }

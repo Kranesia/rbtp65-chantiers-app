@@ -15,25 +15,13 @@ import { stockBas } from '../../lib/stock';
 import { chantiersEnCours, heuresParSemaine, journee, lundi, salutation } from '../../lib/accueil';
 import { prochainJourOuvre } from '../../lib/planning';
 import {
-  Badge, Bouton, C, Carte, Choix, Ecran, EtatVide, F, Jauge, LigneListe, SectionTitre, Tuile, useLarge, type NomIcone,
+  Actions, Badge, Bouton, C, Carte, Choix, Ecran, EtatVide, F, Jauge, LigneListe, SectionTitre, Tuile, useLarge,
 } from '../../components/ui';
+import { StatutSynchro } from '../../components/commun';
 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const dateLongue = (d = new Date()) => `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}`;
-
-function Action({ icone, titre, detail, lien }: { icone: NomIcone; titre: string; detail: string; lien: Href }) {
-  return (
-    <Pressable onPress={() => router.push(lien)} accessibilityRole="button"
-      style={({ pressed }) => ({ flexGrow: 1, flexBasis: 150, minWidth: 150, backgroundColor: C.panel, borderRadius: 14, borderWidth: 1, borderColor: C.line, padding: 14, gap: 8, opacity: pressed ? 0.75 : 1 })}>
-      <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: C.accDoux, alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name={icone} size={22} color={C.accFonce} />
-      </View>
-      <Text style={{ fontFamily: F.sb, fontSize: 15.5, color: C.ink }}>{titre}</Text>
-      <Text style={{ fontFamily: F.r, fontSize: 13, color: C.mute }}>{detail}</Text>
-    </Pressable>
-  );
-}
 
 /** Petit histogramme des heures par semaine. */
 function Histogramme({ donnees }: { donnees: { lundi: string; heures: number }[] }) {
@@ -91,25 +79,26 @@ export default function Accueil() {
 
   return (
     <Ecran>
-      <View style={{ gap: 2 }}>
-        <Text style={{ fontFamily: F.titre, fontSize: large ? 30 : 26, color: C.ink, letterSpacing: -0.4 }}>{salutation()}{prenom ? ` ${prenom}` : ''}</Text>
-        <Text style={{ fontFamily: F.r, fontSize: 15, color: C.mute }}>{dateLongue().replace(/^./, c => c.toUpperCase())}{!d.enLigne ? ' · hors ligne' : d.enAttente ? ` · ${d.enAttente} envoi${d.enAttente > 1 ? 's' : ''} en attente` : ''}</Text>
+      <View style={{ gap: 4 }}>
+        <Text style={{ fontFamily: F.r, fontSize: 15, color: C.mute }}>{dateLongue().replace(/^./, c => c.toUpperCase())}</Text>
+        <Text style={{ fontFamily: F.titre, fontSize: large ? 32 : 28, color: C.ink, letterSpacing: -0.6 }}>{salutation()}{prenom ? ` ${prenom}` : ''}</Text>
+        <View style={{ marginTop: 4 }}><StatutSynchro /></View>
       </View>
 
       {stats && (
         <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-            <Tuile icone="checkmark-done-outline" titre="Heures à valider" valeur={String(stats.aValider)} ton={stats.aValider ? 'alerte' : 'ok'}
+            <Tuile compact icone="checkmark-done-outline" titre="Heures à valider" valeur={String(stats.aValider)} ton={stats.aValider ? 'alerte' : 'ok'}
               detail={stats.aValider ? 'avant envoi dans Costructor' : 'tout est validé'} onPress={() => router.push('/validation')} />
-            <Tuile icone="time-outline" titre="Heures cette semaine" valeur={`${fmtNum(stats.semaine[stats.semaine.length - 1].heures, 0)} h`}
+            <Tuile compact icone="time-outline" titre="Heures cette semaine" valeur={`${fmtNum(stats.semaine[stats.semaine.length - 1].heures, 0)} h`}
               detail={`${stats.personnesSemaine} personne${stats.personnesSemaine > 1 ? 's' : ''}`} onPress={() => router.push('/recap')} />
-            <Tuile icone="trending-up-outline" titre="Chantiers qui dérapent" valeur={String(new Set(stats.budget.map(a => a.chantierId)).size)}
+            <Tuile compact icone="trending-up-outline" titre="Chantiers qui dérapent" valeur={String(new Set(stats.budget.map(a => a.chantierId)).size)}
               ton={stats.budget.length ? 'danger' : 'ok'} detail={stats.budget[0]?.message ?? 'budgets tenus'} onPress={() => router.push('/recap')} />
-            <Tuile icone="receipt-outline" titre="Factures à regarder" valeur={String(stats.factures.length)} ton={stats.factures.length ? 'alerte' : 'ok'}
+            <Tuile compact icone="receipt-outline" titre="Factures à regarder" valeur={String(stats.factures.length)} ton={stats.factures.length ? 'alerte' : 'ok'}
               detail={stats.factures[0] ? `${stats.factures[0].fournisseur}` : 'rien à signaler'} onPress={() => router.push('/factures')} />
-            <Tuile icone="car-outline" titre="Flotte à surveiller" valeur={String(stats.flotte.length)} ton={stats.flotte.some(a => a.etat === 'depasse') ? 'danger' : stats.flotte.length ? 'alerte' : 'ok'}
+            <Tuile compact icone="car-outline" titre="Flotte à surveiller" valeur={String(stats.flotte.length)} ton={stats.flotte.some(a => a.etat === 'depasse') ? 'danger' : stats.flotte.length ? 'alerte' : 'ok'}
               detail={stats.flotte[0] ? `${stats.flotte[0].vehicule.nom} · ${stats.flotte[0].libelle}` : 'échéances à jour'} onPress={() => router.push('/flotte')} />
-            {d.stockArticles.length ? <Tuile icone="cube-outline" titre="Stock bas" valeur={String(stats.stock.length)} ton={stats.stock.some(x => x.etat.qte <= 0) ? 'danger' : stats.stock.length ? 'alerte' : 'ok'}
+            {d.stockArticles.length ? <Tuile compact icone="cube-outline" titre="Stock bas" valeur={String(stats.stock.length)} ton={stats.stock.some(x => x.etat.qte <= 0) ? 'danger' : stats.stock.length ? 'alerte' : 'ok'}
               detail={stats.stock[0] ? `${stats.stock[0].article.nom} : ${fmtNum(stats.stock[0].etat.qte)} ${stats.stock[0].article.unite}` : 'au-dessus des seuils'} onPress={() => router.push('/stock')} /> : null}
           </View>
         </>
@@ -155,15 +144,14 @@ export default function Accueil() {
 
         <View style={{ flex: large ? 1 : undefined, width: large ? undefined : '100%', gap: 12 }}>
           <SectionTitre>Actions rapides</SectionTitre>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-            <Action icone="calendar" titre="Planning" detail={nbDemain ? `${nbDemain} chantier${nbDemain > 1 ? 's' : ''} prévu${nbDemain > 1 ? 's' : ''} le ${demain.slice(8, 10)}/${demain.slice(5, 7)}` : 'Équipes et engins de la semaine'} lien="/planning" />
-            <Action icone="people" titre="Heures de l'équipe" detail="Tout le monde en une fois" lien="/equipe" />
-            <Action icone="document-text" titre={rapport ? 'Rapport du jour' : 'Faire le rapport'} detail="Météo, travaux, photos" lien="/rapport" />
-            <Action icone="cube" titre="Livraison" detail="Matériaux, photo du BL" lien={{ pathname: '/saisir', params: { type: 'mat' } }} />
-            <Action icone="cart" titre="Bon de commande" detail="PDF pour le fournisseur" lien={{ pathname: '/commande', params: { id: 'nouveau' } }} />
-            <Action icone="file-tray-stacked" titre="Sortie de stock" detail="Du dépôt vers le chantier" lien={{ pathname: '/stock-mouvement', params: { type: 'sortie' } }} />
-            <Action icone="file-tray-full" titre="Stock du dépôt" detail="Entrées, inventaire, alertes" lien="/stock" />
-          </View>
+          <Actions actions={[
+            { titre: "Heures de l'équipe", icone: 'people-outline', principal: true, detail: 'Toute l\'équipe d\'un coup', onPress: () => router.push('/equipe') },
+            { titre: rapport ? 'Rapport du jour' : 'Faire le rapport', icone: 'document-text-outline', detail: rapport ? 'Déjà fait ✓' : 'Météo, travaux, photos', onPress: () => router.push('/rapport') },
+            { titre: 'Planning', icone: 'calendar-outline', detail: nbDemain ? `${nbDemain} chantier${nbDemain > 1 ? 's' : ''} le ${demain.slice(8, 10)}/${demain.slice(5, 7)}` : 'Équipes et engins', onPress: () => router.push('/planning') },
+            { titre: 'Livraison', icone: 'cube-outline', detail: 'Matériaux, photo du BL', onPress: () => router.push({ pathname: '/saisir', params: { type: 'mat' } }) },
+            { titre: 'Bon de commande', icone: 'cart-outline', detail: 'PDF fournisseur', onPress: () => router.push({ pathname: '/commande', params: { id: 'nouveau' } }) },
+            { titre: 'Stock', icone: 'file-tray-full-outline', detail: 'Sortie, inventaire', onPress: () => router.push('/stock') },
+          ]} />
         </View>
       </View>
 

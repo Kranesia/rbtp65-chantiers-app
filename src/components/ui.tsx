@@ -98,10 +98,26 @@ export function Badge({ texte, ton = 'neutre', icone }: { texte: string; ton?: T
 }
 
 /** Chiffre clé : titre, grande valeur, détail ; touchable pour ouvrir l'écran concerné. */
-export function Tuile({ titre, valeur, detail, ton = 'neutre', icone, onPress, style }: {
-  titre: string; valeur: string; detail?: string; ton?: Ton; icone?: NomIcone; onPress?: () => void; style?: ViewStyle;
+export function Tuile({ titre, valeur, detail, ton = 'neutre', icone, onPress, style, compact }: {
+  titre: string; valeur: string; detail?: string; ton?: Ton; icone?: NomIcone; onPress?: () => void; style?: ViewStyle; compact?: boolean;
 }) {
   const t = TONS[ton];
+  if (compact) {
+    // Version resserrée (accueil) : icône + chiffre sur une ligne, titre dessous, détail seulement s'il y a quelque chose à voir.
+    return (
+      <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}
+        style={({ pressed }) => [s.carte, { padding: 14, gap: 4, flexGrow: 1, flexBasis: 150, minWidth: 140, opacity: pressed ? 0.75 : 1 }, style]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={{ fontFamily: F.chiffre, fontSize: 26, letterSpacing: -0.5, color: ton === 'danger' ? C.err : ton === 'alerte' ? C.accFonce : C.ink }} numberOfLines={1}>{valeur}</Text>
+          {icone ? <View style={{ width: 32, height: 32, borderRadius: 11, backgroundColor: ton === 'neutre' ? C.gris : t.fond, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name={icone} size={17} color={ton === 'neutre' ? C.ink : t.texte} />
+          </View> : null}
+        </View>
+        <Text style={{ fontFamily: F.sb, fontSize: 13.5, color: C.ink }} numberOfLines={1}>{titre}</Text>
+        {detail ? <Text style={{ fontFamily: F.r, fontSize: 12.5, color: ton === 'ok' || ton === 'neutre' ? C.faible : C.mute }} numberOfLines={1}>{detail}</Text> : null}
+      </Pressable>
+    );
+  }
   return (
     <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}
       style={({ pressed }) => [s.carte, { padding: 14, gap: 6, flexGrow: 1, flexBasis: 150, minWidth: 150, opacity: pressed ? 0.75 : 1 }, style]}>
