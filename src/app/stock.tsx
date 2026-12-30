@@ -6,14 +6,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { STYLE_ENTETE } from '../components/entete';
 import { useData } from '../lib/store';
 import { fmtDate, fmtEuro, fmtNum } from '../lib/calc';
-import { CATEGORIES_STOCK, LIBELLES_MOUVEMENT, articlePourCode, emplacements, etats, libelleEmplacement, qteA, stockBas } from '../lib/stock';
+import { CATEGORIES_STOCK, LIBELLES_MOUVEMENT, articlePourCode, emplacements, etats, enCommande, libelleEmplacement, qteA, stockBas } from '../lib/stock';
 import { genererEtiquettes, nomFichierEtiquettes } from '../lib/etiquettes-pdf';
 import { partagerPdf } from '../lib/partage';
 import { Scanner } from '../components/scanner';
 import { Badge, Bouton, C, Carte, Choix, Ecran, EtatVide, F, SectionTitre, Segments, Tuile, s, useToast, Actions } from '../components/ui';
 
 export default function EcranStock() {
-  const { stockArticles, stockMouvements, chantiers, profil, flotte } = useData();
+  const { stockArticles, stockMouvements, chantiers, profil, flotte, commandes } = useData();
   const toast = useToast();
   const [lieu, setLieu] = useState('');
   const [scan, setScan] = useState(false);
@@ -22,6 +22,7 @@ export default function EcranStock() {
   const [q, setQ] = useState('');
   const [vue, setVue] = useState<'articles' | 'mouvements'>('articles');
   const et = useMemo(() => etats(stockArticles, stockMouvements), [stockArticles, stockMouvements]);
+  const commandesEnCours = useMemo(() => enCommande(stockArticles, commandes), [stockArticles, commandes]);
   const bas = useMemo(() => stockBas(stockArticles, stockMouvements), [stockArticles, stockMouvements]);
   const valeur = Object.values(et).reduce((t, e) => t + e.valeur, 0);
   const actifs = stockArticles.filter(a => a.actif);
@@ -67,12 +68,12 @@ export default function EcranStock() {
 
         {bas.length > 0 && (
           <Carte style={{ gap: 4 }}>
-            <SectionTitre action={<Bouton petit type="principal" icone="cart-outline" titre="Préparer les commandes" onPress={() => router.push('/reappro')} />}>À commander</SectionTitre>
+            <SectionTitre action={<Bouton petit type="principal" icone="cart-outline" titre="Préparer les commandes" onPress={() => router.push('/reappro')} />}>Stock bas</SectionTitre>
             {bas.map(({ article: a, etat: e }) => (
               <Pressable key={a.id} onPress={() => router.push({ pathname: '/stock-article', params: { id: a.id } })}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
                 <Ionicons name="alert-circle" size={18} color={e.qte <= 0 ? C.err : C.acc} />
-                <Text style={{ flex: 1, fontFamily: F.sb, fontSize: 15, color: C.ink }}>{a.nom}</Text>
+                <Text style={{ flex: 1, fontFamily: F.sb, fontSize: 15, color: C.ink }}>{a.nom}{commandesEnCours[a.id] ? <Text style={{ fontFamily: F.r, fontSize: 13.5, color: C.mute }}>{`  ${fmtNum(commandesEnCours[a.id].qte)} en commande`}</Text> : null}</Text>
                 <Text style={{ fontFamily: F.sb, fontSize: 14, color: e.qte <= 0 ? C.err : C.accFonce }}>{fmtNum(e.qte)} / {fmtNum(Number(a.seuil))} {a.unite}</Text>
               </Pressable>
             ))}

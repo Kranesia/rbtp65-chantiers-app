@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { articlePourCode, emplacements, articlePourLigne, contenuQR, etatArticle, propositionsCommande, qteA, saisiePourMouvement, stockBas, valeurTotale, type ArticleStock, type MouvementStock } from './stock';
+import { aCommander, enCommande, articlePourCode, emplacements, articlePourLigne, contenuQR, etatArticle, propositionsCommande, qteA, saisiePourMouvement, stockBas, valeurTotale, type ArticleStock, type MouvementStock } from './stock';
 
 const tuyau: ArticleStock = { id: 'a', nom: 'Tuyau PVC CR8 Ø200', unite: 'ml', seuil: 20, actif: true, produit: 'p1' };
 const m = (o: Partial<MouvementStock>): MouvementStock => ({ id: Math.random().toString(), article_id: 'a', date: '2026-12-01', type: 'entree', qte: 0, ...o });
@@ -67,6 +67,20 @@ describe('stock', () => {
     expect(p[0].fournisseur).toBe('Frans Bonhomme');
     expect(p[0].lignes.map(x => [x.article.id, x.qte, x.pu])).toEqual([['a', 25, 10], ['b', 10, 85]]);
     expect(p[0].total).toBe(1100);
+  });
+
+  it('ne repropose pas un article déjà commandé', () => {
+    const scotch: ArticleStock = { id: 's', nom: 'Scotch orange', unite: 'u', seuil: 5, actif: true, produit: 'ps', fournisseur: 'MTP', prixRef: 6.16 };
+    const l = [m({ article_id: 's', type: 'inventaire', qte: 3 })];
+    const bon = (o: object) => ({ numero: 'BCA-1', chantier_id: null, statut: 'brouillon', lignes: [{ designation: 'Scotch orange', produit: 'ps', qte: 2, kind: 'mat' }], ...o });
+    expect(propositionsCommande([scotch], l)[0].lignes[0].qte).toBe(7);
+    expect(propositionsCommande([scotch], l, [bon({})])).toEqual([]);           // 3 + 2 = 5 : le seuil est atteint
+    expect(enCommande([scotch], [bon({})])).toEqual({ s: { qte: 2, bons: ['BCA-1'] } });
+    // bon insuffisant : on ne propose que le complément
+    const petit = bon({ statut: 'envoyée', lignes: [{ designation: 'Scotch orange', produit: 'ps', qte: 1, kind: 'mat' }] });
+    expect(propositionsCommande([scotch], l, [petit])[0].lignes[0].qte).toBe(6);
+    // bons annulés, supprimés, reçus ou destinés à un chantier : ignorés
+    for (const o of [{ statut: 'annulée' }, { supprime: true }, { statut: 'livrée' }, { chantier_id: 'c' }, { stockCree: true }]) expect(aCommander([scotch], l, [bon(o)])).toHaveLength(1);
   });
 
   it('emplacements : dépôt, container, camions et utilitaires (pas les engins)', () => {

@@ -98,6 +98,36 @@ export function stockBas(articles: ArticleStock[], mouvements: MouvementStock[])
     .sort((a, b) => a.etat.qte / Number(a.article.seuil) - b.etat.qte / Number(b.article.seuil));
 }
 
+/** Ce qu'il faut savoir d'un bon de commande pour le stock (voir lib/commande.ts). */
+export type BonStock = {
+  numero: string; chantier_id?: string | null; statut: string; supprime?: boolean; stockCree?: boolean;
+  lignes: { designation: string; produit?: string | null; qte: number; kind?: string }[];
+};
+
+/** Quantités déjà commandées pour le dépôt et pas encore reçues (bons en brouillon ou envoyés), par article. */
+export function enCommande(articles: ArticleStock[], bons: BonStock[]): Record<string, { qte: number; bons: string[] }> {
+  const r: Record<string, { qte: number; bons: string[] }> = {};
+  for (const b of bons) {
+    if (b.supprime || b.chantier_id || b.stockCree || (b.statut !== 'brouillon' && b.statut !== 'envoyée')) continue;
+    for (const l of b.lignes) {
+      const a = l.kind === 'loc' ? undefined : articlePourLigne(articles, l);
+      const q = Number(l.qte) || 0;
+      if (!a || q <= 0) continue;
+      const x = (r[a.id] ??= { qte: 0, bons: [] });
+      x.qte = r3(x.qte + q);
+      if (!x.bons.includes(b.numero)) x.bons.push(b.numero);
+    }
+  }
+  return r;
+}
+
+/** Articles bas qui restent à commander : sans bon en cours, ou dont le bon ne suffit pas à revenir au seuil. */
+export function aCommander(articles: ArticleStock[], mouvements: MouvementStock[], bons: BonStock[]): { article: ArticleStock; etat: Etat; attendu: number }[] {
+  const c = enCommande(articles, bons);
+  return stockBas(articles, mouvements).map(x => ({ ...x, attendu: c[x.article.id]?.qte ?? 0 }))
+    .filter(x => !x.attendu || x.etat.qte + x.attendu < Number(x.article.seuil));
+}
+
 export const valeurTotale = (articles: ArticleStock[], mouvements: MouvementStock[]) =>
   r2(articles.filter(a => !a.supprime).reduce((t, a) => t + etatArticle(a, mouvements).valeur, 0));
 
@@ -157,13 +187,14 @@ export type Proposition = { fournisseur: string; lignes: { article: ArticleStock
 /**
  * Commandes à préparer pour les articles à (ou sous) leur seuil, regroupées par fournisseur habituel.
  * Quantité : celle réglée sur l'article, sinon de quoi revenir à deux fois le seuil (arrondie à l'unité supérieure).
+ * Les quantités déjà en commande pour le dépôt sont déduites.
  * Prix : dernier prix d'entrée, sinon prix de référence, sinon prix moyen.
  */
-export function propositionsCommande(articles: ArticleStock[], mouvements: MouvementStock[]): Proposition[] {
+export function propositionsCommande(articles: ArticleStock[], mouvements: MouvementStock[], bons: BonStock[] = []): Proposition[] {
   const g = new Map<string, Proposition>();
-  for (const { article: a, etat: e } of stockBas(articles, mouvements)) {
+  for (const { article: a, etat: e, attendu } of aCommander(articles, mouvements, bons)) {
     const seuil = Number(a.seuil) || 0;
-    const qte = a.qteCommande && a.qteCommande > 0 ? a.qteCommande : Math.max(1, Math.ceil(2 * seuil - Math.max(0, e.qte)));
+    const qte = a.qteCommande && a.qteCommande > 0 ? a.qteCommande : Math.max(1, Math.ceil(2 * seuil - Math.max(0, e.qte) - attendu));
     const derniere = mouvements.filter(m => m.article_id === a.id && !m.supprime && m.type === 'entree' && m.pu != null).sort((x, y) => y.date.localeCompare(x.date))[0];
     const pu = Number(derniere?.pu ?? a.prixRef ?? e.pmp) || 0;
     const f = (a.fournisseur || derniere?.fournisseur || 'Fournisseur à choisir').trim();

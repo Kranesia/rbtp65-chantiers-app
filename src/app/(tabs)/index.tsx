@@ -10,7 +10,7 @@ import { alertesBudget } from '../../lib/budget';
 import { controleFactures } from '../../lib/controle';
 import { alertes as alertesFlotte } from '../../lib/flotte';
 import { aValider } from '../../lib/validation';
-import { stockBas } from '../../lib/stock';
+import { aCommander } from '../../lib/stock';
 import { chantiersEnCours, heuresParSemaine, salutation } from '../../lib/accueil';
 import { prochainJourOuvre } from '../../lib/planning';
 import { friseDuJour } from '../../lib/frise';
@@ -82,7 +82,7 @@ export default function Accueil() {
       aValider: reglages.validationHeures !== false ? aValider(saisies).length : 0,
       budget: alertesBudget(chantiers, d.devis, saisies),
       factures: controleFactures(d.factures, d.commandes, saisies, d.fournisseurs.map(f => ({ id: f.id ?? '', nom: f.nom })), auj, undefined, undefined, d.stockMouvements).filter(l => l.etat !== 'ok'),
-      stock: stockBas(d.stockArticles, d.stockMouvements),
+      stock: aCommander(d.stockArticles, d.stockMouvements, d.commandes),
       flotte: alertesFlotte(d.flotte, d.journalFlotte, auj),
       enCours: chantiersEnCours(chantiers, saisies, d.devis, auj),
     };

@@ -9,19 +9,22 @@ import { fmtEuro, fmtNum, num, today } from '../lib/calc';
 import { prochainNumero, type Commande } from '../lib/commande';
 import { cleFournisseur } from '../lib/controle';
 import { ENTREPRISE } from '../lib/entreprise';
-import { propositionsCommande } from '../lib/stock';
-import { Badge, Bouton, C, Carte, Ecran, EtatVide, F, Info, Note, SectionTitre, s, useToast } from '../components/ui';
+import { enCommande, propositionsCommande, stockBas } from '../lib/stock';
+import { Badge, Bouton, C, Carte, Ecran, EtatVide, F, Info, LigneListe, SectionTitre, s, useToast } from '../components/ui';
 
 export default function EcranReappro() {
   const { stockArticles, stockMouvements, commandes, fournisseurs, profil, enregistrerCommande } = useData();
   const toast = useToast();
   const admin = profil?.role === 'admin';
-  const props = useMemo(() => propositionsCommande(stockArticles, stockMouvements), [stockArticles, stockMouvements]);
+  const props = useMemo(() => propositionsCommande(stockArticles, stockMouvements, commandes), [stockArticles, stockMouvements, commandes]);
+  // Articles bas dont le bon est déjà fait : affichés à part, pas reproposés.
+  const dejaCommandes = useMemo(() => {
+    const c = enCommande(stockArticles, commandes);
+    return stockBas(stockArticles, stockMouvements).filter(x => c[x.article.id]).map(x => ({ ...x, ...c[x.article.id] }));
+  }, [stockArticles, stockMouvements, commandes]);
   const [qtes, setQtes] = useState<Record<string, string>>({});
   const [faits, setFaits] = useState<Record<string, string>>({});
   const q = (id: string, def: number) => (qtes[id] != null ? num(qtes[id]) : def);
-  // Bons déjà ouverts (brouillon ou envoyé) pour le dépôt : on évite de recommander deux fois.
-  const enCours = commandes.filter(c => !c.chantier_id && (c.statut === 'brouillon' || c.statut === 'envoyée'));
 
   const creer = (i: number) => {
     const p = props[i];
@@ -51,8 +54,7 @@ export default function EcranReappro() {
         <Info ton="info">
           <Text style={{ fontFamily: F.r, fontSize: 14.5, color: C.ink }}>Articles à (ou sous) leur seuil d'alerte, regroupés par fournisseur habituel. Ajustez les quantités puis créez le bon : il est enregistré en brouillon, livraison au dépôt, à vérifier et envoyer depuis Bons de commande.</Text>
         </Info>
-        {enCours.length ? <Note>Déjà en cours pour le dépôt : {enCours.map(c => `${c.numero} (${c.fournisseur.nom || '?'}, ${c.statut})`).join(', ')}.</Note> : null}
-        {!props.length ? <Carte><EtatVide icone="checkmark-circle-outline" titre="Rien à commander" texte="Tous les articles suivis sont au-dessus de leur seuil d'alerte." /></Carte> : null}
+        {!props.length ? <Carte><EtatVide icone="checkmark-circle-outline" titre="Rien à commander" texte={dejaCommandes.length ? 'Les articles bas sont déjà sur un bon de commande.' : "Tous les articles suivis sont au-dessus de leur seuil d'alerte."} /></Carte> : null}
         {props.map((p, i) => (
           <View key={p.fournisseur} style={{ gap: 8 }}>
             <SectionTitre action={admin ? <Text style={{ fontFamily: F.sb, fontSize: 14, color: C.ink }}>{fmtEuro(p.lignes.reduce((t, l) => t + q(l.article.id, l.qte) * l.pu, 0))} HT</Text> : undefined}>{p.fournisseur}</SectionTitre>
@@ -76,6 +78,21 @@ export default function EcranReappro() {
             </Carte>
           </View>
         ))}
+        {dejaCommandes.length ? (
+          <View style={{ gap: 8 }}>
+            <SectionTitre>Déjà commandés</SectionTitre>
+            <Carte style={{ gap: 0, paddingVertical: 4 }}>
+              {dejaCommandes.map((x, k) => {
+                const bon = commandes.find(c => c.numero === x.bons[0]);
+                return (
+                  <LigneListe key={x.article.id} titre={x.article.nom} derniere={k === dejaCommandes.length - 1}
+                    sousTitre={`Stock ${fmtNum(x.etat.qte)}, ${fmtNum(x.qte)} en commande, seuil ${fmtNum(Number(x.article.seuil))} ${x.article.unite}. Bon ${x.bons.join(', ')}${bon ? ` (${bon.statut})` : ''}`}
+                    onPress={() => (bon ? router.push({ pathname: '/commande', params: { id: bon.id } }) : router.push('/commandes'))} />
+                );
+              })}
+            </Carte>
+          </View>
+        ) : null}
       </Ecran>
     </>
   );
