@@ -7,9 +7,9 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { nouvelId, useData, useSelection } from '../lib/store';
 import { fmtNum, today } from '../lib/calc';
 import { dateFr } from '../lib/commande';
-import { METEOS, genererPdfRapport, nomFichierRapport, resumeJournee, texteRapport, type Rapport } from '../lib/rapport';
-import { octetsPhoto } from '../lib/photos';
-import { partagerPdf } from '../lib/partage';
+import { METEOS, resumeJournee, type Rapport } from '../lib/rapport';
+import { ouvrirPdfRapport } from '../lib/rapport-pdf';
+import { signalerErreur } from '../lib/erreurs';
 import { Bouton, C, Carte, Case, Champ, ChampDate, Choix, Ecran, Info, Note, Titre } from '../components/ui';
 import { ChampPhotos } from '../components/photos';
 import { BoutonDictee } from '../components/dictee';
@@ -56,13 +56,10 @@ function FicheRapport() {
     if (!enregistrer()) return;
     setEnvoi(true);
     try {
-      const photos = (await Promise.all(r.photos.map(p => octetsPhoto(p).catch(() => null)))).filter(Boolean) as Uint8Array[];
-      const octets = await genererPdfRapport(complet, chantier, photos);
-      const res = await partagerPdf(octets, nomFichierRapport(r, chantier?.nom), texteRapport(complet, chantier?.nom));
-      setMsg(res === 'telecharge' ? 'PDF téléchargé.' : 'Rapport prêt à envoyer.');
-      if (photos.length < r.photos.length) setMsg(`PDF créé sans ${r.photos.length - photos.length} photo(s) pas encore disponible(s).`);
+      const { resultat, manquantes } = await ouvrirPdfRapport(complet, chantier);
+      setMsg(manquantes ? `PDF créé sans ${manquantes} photo(s) pas encore disponible(s).` : resultat === 'telecharge' ? 'PDF téléchargé.' : 'Rapport prêt à envoyer.');
     } catch (err) {
-      if ((err as Error)?.name !== 'AbortError') setMsg('Le PDF n\'a pas pu être créé.');
+      if ((err as Error)?.name !== 'AbortError') { setMsg('Le PDF n\'a pas pu être créé.'); signalerErreur(err, 'PDF rapport'); }
     } finally { setEnvoi(false); }
   };
 
@@ -123,7 +120,7 @@ function FicheRapport() {
 
         {msg ? <Text style={{ fontSize: 15, color: /Choisissez|Décrivez|pas pu/.test(msg) ? C.err : C.ink }}>{msg}</Text> : null}
         <Bouton type="principal" titre="Enregistrer le rapport" onPress={enregistrer} />
-        <Bouton titre={envoi ? 'Création du PDF…' : 'PDF : envoyer au client ou au maître d\'œuvre'} onPress={pdf} disabled={envoi} />
+        <Bouton titre={envoi ? 'Création du PDF…' : 'Ouvrir le PDF du rapport'} onPress={pdf} disabled={envoi} />
         <Note>Le rapport est publié à 17 h (sans les photos) sur le fil du chantier dans Costructor, visible de l'équipe seulement. Un rapport terminé après 17 h part le lendemain à 6 h.</Note>
         {existe ? (
           <Bouton type={confirmer ? 'principal' : 'danger'} titre={confirmer ? 'Confirmer la suppression' : 'Supprimer le rapport'}
