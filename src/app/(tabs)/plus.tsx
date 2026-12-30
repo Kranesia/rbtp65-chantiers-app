@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useData } from '../../lib/store';
 import { aValider } from '../../lib/validation';
-import { ouvrirConfidentialite } from '../../lib/liens';
+import { ouvrirConfidentialite, ouvrirTuto } from '../../lib/liens';
 import { Badge, C, Carte, Ecran, F, LigneListe, SectionTitre, type NomIcone } from '../../components/ui';
 
 type Entree = { icone: NomIcone; titre: string; sousTitre: string; lien?: Href; action?: () => void; badge?: number; admin?: boolean };
@@ -15,6 +15,7 @@ export default function Plus() {
   const nb = admin && reglages.validationHeures !== false ? aValider(saisies).length : 0;
 
   const sections: [string, Entree[]][] = conducteur ? [
+    ['Aide', [{ icone: 'play-circle-outline', titre: 'Voir le tuto', sousTitre: 'Vidéo de 2 minutes', action: ouvrirTuto }]],
     ['Compte', [{ icone: 'person-circle-outline', titre: 'Mon compte', sousTitre: 'Mot de passe, déconnexion', lien: '/reglages' }]],
   ] : [
     ['Chantier', [
@@ -34,6 +35,7 @@ export default function Plus() {
       { icone: 'key-outline', titre: 'Comptes et accès', sousTitre: 'Chefs de chantier, conducteurs', lien: '/comptes', admin: true },
     ]],
     ['Application', [
+      { icone: 'play-circle-outline', titre: 'Voir le tuto', sousTitre: 'Vidéo de 2 minutes', action: ouvrirTuto },
       { icone: 'settings-outline', titre: admin ? 'Réglages' : 'Mon compte', sousTitre: admin ? 'Barème, agences, rappel, mot de passe' : 'Rappel, mot de passe, déconnexion', lien: '/reglages' },
       { icone: 'shield-checkmark-outline', titre: 'Confidentialité', sousTitre: 'Données collectées et hébergement', action: ouvrirConfidentialite },
     ]],

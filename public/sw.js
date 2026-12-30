@@ -1,7 +1,7 @@
 // Service worker : l'application s'ouvre même sans réseau (chantier en zone blanche).
 // Pages : réseau d'abord, sinon la version en cache. Fichiers de l'application : cache d'abord.
 // Les appels à Supabase (autre domaine) ne passent pas par ici : la file d'attente de l'application s'en charge.
-const CACHE = 'rbtp65-v3';
+const CACHE = 'rbtp65-v4';
 const BASE = new URL('./', self.location).pathname;
 
 self.addEventListener('install', (e) => {
@@ -14,6 +14,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  // Pages annexes (tuto, confidentialité) et vidéo : directement par le réseau, sans prendre la place de l'application en cache.
+  if (/\.(html|mp4)$/.test(url.pathname) && !url.pathname.endsWith('/index.html')) return;
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req).then((r) => { const copie = r.clone(); caches.open(CACHE).then((c) => c.put(BASE, copie)); return r; })

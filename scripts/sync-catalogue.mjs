@@ -109,3 +109,14 @@ if (aEcrire.length) {
 }
 if (retraits.length) sql(`update public.catalogue set supprime = true where id in (${retraits.map((r) => q(r.id)).join(',')})`);
 console.log(aEcrire.length || retraits.length ? 'Catalogue mis à jour.' : 'Catalogue déjà à jour.');
+
+// 4. Stock du dépôt : les articles reliés suivent le prix d'achat de Costructor (quantités, noms et seuils ne bougent pas).
+const suivis = modifs.filter(({ p, diff }) => diff.includes('prix') && p.prix > 0).map(({ p }) => p.id);
+if (suivis.length) {
+  const r = sql(`update public.stock_articles s set data = jsonb_set(s.data, '{prixRef}', to_jsonb(c.prix::float8)) from public.catalogue c
+    where c.id = s.data->>'produit' and c.id in (${suivis.map(q).join(',')}) and not s.supprime returning s.id`);
+  if (r.length) console.log(`Stock : ${r.length} prix d'achat mis à jour.`);
+}
+const relies = new Set(sql("select data->>'produit' as p from public.stock_articles where not supprime").map((r) => r.p));
+const retires = retraits.filter((r) => relies.has(r.id));
+if (retires.length) console.log(`Stock : article(s) retiré(s) de Costructor, à vérifier : ${retires.map((r) => r.nom).join(', ')}`);
