@@ -9,6 +9,7 @@ import { useFonts, Archivo_400Regular, Archivo_500Medium, Archivo_600SemiBold, A
 import { DataProvider, SelectionProvider } from '../lib/store';
 import { Bouton, C, ToastProvider } from '../components/ui';
 import { STYLE_ENTETE } from '../components/entete';
+import { MenuLateral } from '../components/menu-lateral';
 
 // Écrans secondaires (ouverts depuis l'accueil ou « Plus ») : en-tête avec retour.
 const PAGES: Record<string, string> = { commandes: 'Bons de commande', journal: 'Journal des saisies', recap: 'Récapitulatif', reglages: 'Réglages' };
@@ -45,11 +46,16 @@ export default function Racine() {
         <SelectionProvider>
           <ToastProvider>
             <StatusBar style="dark" />
-            <Stack screenOptions={{ headerShown: false }}>
-              {Object.entries(PAGES).map(([name, title]) => (
-                <Stack.Screen key={name} name={name} options={{ headerShown: true, title, headerBackTitle: 'Retour', ...STYLE_ENTETE }} />
-              ))}
-            </Stack>
+            <View style={{ flex: 1, flexDirection: 'row' }}>
+              <MenuLateral />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Stack screenOptions={{ headerShown: false }}>
+                  {Object.entries(PAGES).map(([name, title]) => (
+                    <Stack.Screen key={name} name={name} options={{ headerShown: true, title, headerBackTitle: 'Retour', ...STYLE_ENTETE }} />
+                  ))}
+                </Stack>
+              </View>
+            </View>
           </ToastProvider>
         </SelectionProvider>
       </DataProvider>

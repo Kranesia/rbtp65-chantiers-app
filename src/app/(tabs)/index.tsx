@@ -113,7 +113,7 @@ export default function Accueil() {
       <View style={{ width: '100%', maxWidth: 1080, alignSelf: 'center', gap: 18 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
           <Text style={{ fontFamily: F.m, fontSize: 15, color: C.nuitTxt, flexShrink: 1 }}>{salutation()}{prenom ? ` ${prenom}` : ''}, {dateLongue()}</Text>
-          <StatutSynchro sombre />
+          {large ? null : <StatutSynchro sombre />}
         </View>
         {chantier && !choisir ? (
           <>

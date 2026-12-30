@@ -8,18 +8,16 @@ import { aValider } from '../../lib/validation';
 import { C, F, useLarge, type NomIcone } from '../../components/ui';
 import { STYLE_ENTETE } from '../../components/entete';
 
-// Onglet actif : icône pleine ; au téléphone, sur une pastille orange pâle (sur ordinateur, c'est la ligne entière qui est colorée).
-function IconeOnglet({ nom, color, size, focused }: { nom: NomIcone; color: unknown; size: number; focused: boolean }) {
-  const large = useLarge();
-  const icone = <Ionicons name={nom} color={typeof color === 'string' ? color : undefined} size={Math.min(size, 23)} />;
-  if (large) return icone;
-  return <View style={{ width: 54, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? C.accDoux : 'transparent' }}>{icone}</View>;
-}
-const icone = (actif: NomIcone, inactif: NomIcone) => function Icone(p: { color: unknown; size: number; focused: boolean }) {
-  return <IconeOnglet nom={p.focused ? actif : inactif} {...p} />;
+// Onglet actif : icône pleine sur une pastille orange pâle.
+const icone = (actif: NomIcone, inactif: NomIcone) => function Icone({ color, size, focused }: { color: unknown; size: number; focused: boolean }) {
+  return (
+    <View style={{ width: 54, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? C.accDoux : 'transparent' }}>
+      <Ionicons name={focused ? actif : inactif} color={typeof color === 'string' ? color : undefined} size={Math.min(size, 23)} />
+    </View>
+  );
 };
 
-// 5 onglets (Accueil, Saisir, Chantiers, Flotte, Plus). Sur ordinateur : menu latéral.
+// 5 onglets (Accueil, Saisir, Chantiers, Flotte, Plus). Sur ordinateur, le menu dépliant de gauche les remplace (components/menu-lateral.tsx).
 // Conducteur : Flotte et Plus seulement.
 export default function Onglets() {
   const { pret, session, profil, saisies, reglages } = useData();
@@ -35,20 +33,18 @@ export default function Onglets() {
   return (
     <Tabs screenOptions={{
       ...STYLE_ENTETE,
-      tabBarPosition: large ? 'left' : 'bottom',
-      tabBarVariant: large ? 'material' : 'uikit',
-      tabBarStyle: large
-        ? { backgroundColor: C.nuit, borderRightColor: C.nuitTrait, width: 230, minWidth: 230, maxWidth: 230, paddingTop: 16 }
+      tabBarPosition: 'bottom',
+      tabBarVariant: 'uikit',
+      tabBarStyle: large ? { display: 'none' }
         : { backgroundColor: '#ffffff', borderTopColor: C.line, height: (bas ? 60 : 66) + bas, paddingTop: 6, paddingBottom: bas ? bas - 4 : 10 },
-      tabBarActiveTintColor: large ? C.acc : C.accFonce,
-      tabBarInactiveTintColor: large ? C.nuitTxt : '#70777c',
-      tabBarLabelStyle: large ? { fontFamily: F.sb, fontSize: 14 } : { fontFamily: F.sb, fontSize: 11, lineHeight: 14, height: 15, marginTop: 2, flexShrink: 0 },
+      tabBarActiveTintColor: C.accFonce,
+      tabBarInactiveTintColor: '#70777c',
+      tabBarLabelStyle: { fontFamily: F.sb, fontSize: 11, lineHeight: 14, height: 15, marginTop: 2, flexShrink: 0 },
       // L'icône ne doit pas prendre toute la hauteur (sinon le libellé est écrasé).
-      tabBarIconStyle: large ? undefined : { flexGrow: 0, flexShrink: 0, height: 30, width: 54 },
-      tabBarItemStyle: large ? { borderRadius: 8, marginHorizontal: 8, marginVertical: 2, justifyContent: 'flex-start' } : { paddingVertical: 2, justifyContent: 'center' },
-      tabBarActiveBackgroundColor: large ? 'rgba(240,135,0,0.14)' : undefined,
+      tabBarIconStyle: { flexGrow: 0, flexShrink: 0, height: 30, width: 54 },
+      tabBarItemStyle: { paddingVertical: 2, justifyContent: 'center' },
     }}>
-      <Tabs.Screen name="index" options={{ ...cache, title: 'Accueil', tabBarIcon: icone('home', 'home-outline'), tabBarBadge: large ? undefined : nb || undefined, tabBarBadgeStyle: { backgroundColor: C.acc, color: C.accTxt, fontFamily: F.b } }} />
+      <Tabs.Screen name="index" options={{ ...cache, title: 'Accueil', tabBarIcon: icone('home', 'home-outline'), tabBarBadge: nb || undefined, tabBarBadgeStyle: { backgroundColor: C.acc, color: C.accTxt, fontFamily: F.b } }} />
       <Tabs.Screen name="saisir" options={{ ...cache, title: 'Saisir', tabBarIcon: icone('add-circle', 'add-circle-outline') }} />
       <Tabs.Screen name="chantiers" options={{ ...cache, title: 'Chantiers', tabBarIcon: icone('business', 'business-outline') }} />
       <Tabs.Screen name="flotte" options={{ title: 'Flotte', headerTitle: 'Flotte et engins', tabBarIcon: icone('car', 'car-outline') }} />

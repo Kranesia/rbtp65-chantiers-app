@@ -1,6 +1,6 @@
 // Système visuel de l'application : couleurs RBTP65, typographie (Archivo partout, comme les PDF),
 // composants de base. Tous les écrans passent par ici : changer un style ici change toute l'application.
-import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput,
   useWindowDimensions, View, type KeyboardTypeOptions, type TextStyle, type ViewStyle,
@@ -292,7 +292,7 @@ export function Case({ label, value, onChange }: { label: string; value: boolean
 
 export type Option = { value: string; label: string; groupe?: string; detail?: string };
 
-/** Liste déroulante en plein écran, avec recherche. */
+/** Liste de choix avec recherche : plein écran au téléphone, menu déroulant sous le champ sur ordinateur. */
 export function Choix({ label, value, options, onChange, placeholder = 'Choisir…', recherche, style }: {
   label: string; value: string; options: Option[]; onChange: (v: string) => void;
   placeholder?: string; recherche?: boolean; style?: ViewStyle;
@@ -304,14 +304,25 @@ export function Choix({ label, value, options, onChange, placeholder = 'Choisir�
     const n = q.toLowerCase().trim();
     return n ? options.filter(o => `${o.label} ${o.groupe ?? ''} ${o.detail ?? ''}`.toLowerCase().includes(n)) : options;
   }, [q, options]);
+  const large = useLarge();
+  const deroulant = large && Platform.OS === 'web';
+  const champ = useRef<React.ComponentRef<typeof View>>(null);
+  const [ancre, setAncre] = useState<Ancre>();
+  const ouvrir = () => {
+    if (!deroulant) { setOuvert(true); return; }
+    champ.current?.measureInWindow((x, y, w, h) => { setAncre({ x, y, w, h }); setOuvert(true); });
+  };
+  const fermer = () => { setOuvert(false); setQ(''); };
   return (
     <View style={[{ minWidth: 150, flexGrow: 1, flexShrink: 1 }, style]}>
       <Text style={s.label}>{label}</Text>
-      <Pressable style={[s.input, { flexDirection: 'row', alignItems: 'center', gap: 8 }]} onPress={() => setOuvert(true)} accessibilityRole="button">
+      <Pressable ref={champ} style={[s.input, { flexDirection: 'row', alignItems: 'center', gap: 8 }, ouvert && deroulant && s.inputFocus]} onPress={ouvrir} accessibilityRole="button">
         <Text style={{ flex: 1, fontFamily: F.r, fontSize: 16, color: courant ? C.ink : C.faible }} numberOfLines={1}>{courant?.label ?? placeholder}</Text>
         <Ionicons name="chevron-down" size={18} color={C.faible} />
       </Pressable>
-      <Modal visible={ouvert} animationType="slide" onRequestClose={() => setOuvert(false)}>
+      {deroulant ? <MenuDeroulant ancre={ouvert ? ancre : undefined} titre={label} options={filtrees} value={value} q={q} setQ={recherche ? setQ : undefined}
+        onChoisir={v => { onChange(v); fermer(); }} onFermer={fermer} /> : null}
+      <Modal visible={ouvert && !deroulant} animationType="slide" onRequestClose={() => setOuvert(false)}>
         <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
           <View style={{ padding: 16, gap: 12, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
             <Ligne style={{ justifyContent: 'space-between', alignItems: 'center' }}>
@@ -349,6 +360,87 @@ export function Choix({ label, value, options, onChange, placeholder = 'Choisir�
         </SafeAreaView>
       </Modal>
     </View>
+  );
+}
+
+type Ancre = { x: number; y: number; w: number; h: number };
+
+/** Menu déroulant ancré sous un champ (au-dessus s'il manque de place). Flèches, Entrée et Échap au clavier. */
+function MenuDeroulant({ ancre, titre, options, value, q, setQ, onChoisir, onFermer }: {
+  ancre?: Ancre; titre: string; options: Option[]; value: string; q: string; setQ?: (v: string) => void; onChoisir: (v: string) => void; onFermer: () => void;
+}) {
+  const ecran = useWindowDimensions();
+  const [vise, setVise] = useState(0);
+  const liste = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const hauteurs = useRef<Record<number, { y: number; h: number }>>({});
+  const defil = useRef(0);
+  const ouvert = Boolean(ancre);
+  const recherche = useRef<React.ComponentRef<typeof TextInput>>(null);
+  // Le curseur va dans la recherche (après la fenêtre, qui prend le focus à son ouverture).
+  useEffect(() => { if (!ouvert) return; const t = setTimeout(() => recherche.current?.focus(), 60); return () => clearTimeout(t); }, [ouvert]);
+  // À l'ouverture : le choix actuel ; pendant la recherche : le premier résultat.
+  useEffect(() => { if (ouvert) setVise(q ? 0 : Math.max(0, options.findIndex(o => o.value === value))); }, [ouvert, q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sous = ancre ? ecran.height - (ancre.y + ancre.h) - 16 : 0;
+  const dessus = ancre ? ancre.y - 16 : 0;
+  const enBas = sous >= 260 || sous >= dessus;
+  const max = Math.min(400, enBas ? sous : dessus);
+
+  const montrer = (i: number) => {
+    const r = hauteurs.current[i]; if (!r) return;
+    const vue = max - (setQ ? 62 : 8);
+    if (r.y < defil.current) liste.current?.scrollTo({ y: r.y - 30, animated: false });
+    else if (r.y + r.h > defil.current + vue) liste.current?.scrollTo({ y: r.y + r.h - vue + 8, animated: false });
+  };
+  useEffect(() => {
+    if (!ouvert || typeof document === 'undefined') return;
+    const clavier = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const n = Math.max(0, Math.min(options.length - 1, vise + (e.key === 'ArrowDown' ? 1 : -1)));
+        setVise(n); montrer(n);
+      } else if (e.key === 'Enter' && options[vise]) { e.preventDefault(); onChoisir(options[vise].value); }
+    };
+    // En capture : le champ de recherche arrête la propagation des touches.
+    document.addEventListener('keydown', clavier, true);
+    window.addEventListener('resize', onFermer);
+    return () => { document.removeEventListener('keydown', clavier, true); window.removeEventListener('resize', onFermer); };
+  });
+  if (!ancre) return null;
+  const largeur = Math.min(Math.max(ancre.w, 300), ecran.width - 32);
+  return (
+    <Modal visible transparent animationType="none" onRequestClose={onFermer}>
+      <Pressable style={[StyleSheet.absoluteFill, { cursor: 'auto' } as ViewStyle]} onPress={onFermer} accessibilityLabel="Fermer la liste" tabIndex={-1} />
+      <View aria-label={titre} style={{
+        position: 'absolute', left: Math.min(ancre.x, ecran.width - largeur - 16), width: largeur, maxHeight: max,
+        ...(enBas ? { top: ancre.y + ancre.h + 4 } : { bottom: ecran.height - ancre.y + 4 }),
+        backgroundColor: C.panel, borderRadius: 8, borderWidth: 1, borderColor: C.bordChamp, overflow: 'hidden', ...OMBRE,
+      }}>
+        {setQ ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, minHeight: 48, borderBottomWidth: 1, borderBottomColor: C.line }}>
+            <Ionicons name="search" size={17} color={C.faible} />
+            <TextInput ref={recherche} style={{ flex: 1, fontFamily: F.r, fontSize: 15.5, color: C.ink, paddingVertical: 10, ...({ outlineStyle: 'none' } as object) }}
+              value={q} onChangeText={setQ} placeholder="Rechercher…" placeholderTextColor={C.faible} autoFocus />
+          </View>
+        ) : null}
+        <ScrollView ref={liste} style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ paddingVertical: 4 }} keyboardShouldPersistTaps="handled"
+          onScroll={e => { defil.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={16}>
+          {options.map((o, i) => (
+            <View key={o.value} onLayout={e => { hauteurs.current[i] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; if (!q && o.value === value && i === vise) montrer(i); }}>
+              {o.groupe && o.groupe !== options[i - 1]?.groupe ? <Text style={{ fontFamily: F.sb, fontSize: 13, color: C.mute, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 4 }}>{o.groupe}</Text> : null}
+              <Pressable accessibilityRole="button" accessibilityState={{ selected: o.value === value }} onPress={() => onChoisir(o.value)} onHoverIn={() => setVise(i)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 9, backgroundColor: i === vise ? C.accDoux : 'transparent' }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: o.value === value ? F.sb : F.r, fontSize: 15.5, color: C.ink }}>{o.label}</Text>
+                  {o.detail ? <Text style={{ fontFamily: F.r, fontSize: 13, color: C.mute }}>{o.detail}</Text> : null}
+                </View>
+                {o.value === value ? <Ionicons name="checkmark" size={18} color={C.accFonce} /> : null}
+              </Pressable>
+            </View>
+          ))}
+          {!options.length ? <Text style={[s.note, { padding: 14 }]}>Aucun résultat.</Text> : null}
+        </ScrollView>
+      </View>
+    </Modal>
   );
 }
 
